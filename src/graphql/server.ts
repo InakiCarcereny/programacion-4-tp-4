@@ -1,6 +1,11 @@
 import { ApolloServer } from "@apollo/server";
 import { expressMiddleware } from "@apollo/server/express4";
-import type { Express } from "express";
+import type {
+  Express,
+  NextFunction,
+  Request,
+  Response,
+} from "express";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -34,6 +39,31 @@ export async function configureGraphQL(app: Express): Promise<void> {
   });
 
   await server.start();
+
+  app.use(
+    "/graphql",
+    (
+      req: Request,
+      res: Response,
+      next: NextFunction,
+    ): void => {
+      if (Array.isArray(req.body) && req.body.length > 5) {
+        res.status(429).json({
+          errors: [
+            {
+              message: "Too many operations in one request.",
+              extensions: {
+                code: "TOO_MANY_REQUESTS",
+              },
+            },
+          ],
+        });
+        return;
+      }
+
+      next();
+    },
+  );
 
   app.use(
     "/graphql",
