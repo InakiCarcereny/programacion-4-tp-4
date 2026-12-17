@@ -13,6 +13,7 @@ import type { GraphQLContext } from "./context";
 import { createGraphQLContext } from "./context";
 import {
   aliasLimitRule,
+  complexityLimitRule,
   depthLimitRule,
   fieldLimitRule,
   formatGraphQLError,
@@ -34,6 +35,7 @@ export async function configureGraphQL(app: Express): Promise<void> {
       depthLimitRule,
       aliasLimitRule,
       fieldLimitRule,
+      complexityLimitRule,
     ],
     formatError: formatGraphQLError,
   });

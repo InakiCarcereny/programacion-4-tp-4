@@ -11,6 +11,14 @@ import depthLimit from "graphql-depth-limit";
 
 const MAX_ALIASES = 10;
 const MAX_FIELDS = 100;
+const MAX_COMPLEXITY = 100;
+
+const expensiveFields = new Set([
+  "products",
+  "orders",
+  "originReport",
+  "users",
+]);
 
 export const depthLimitRule: ValidationRule = depthLimit(6);
 
@@ -68,6 +76,34 @@ export function fieldLimitRule(
     },
     Field(): void {
       fieldCount += 1;
+    },
+  };
+}
+
+export function complexityLimitRule(
+  context: ValidationContext,
+): ReturnType<ValidationRule> {
+  let complexity = 0;
+
+  return {
+    OperationDefinition: {
+      enter(): void {
+        complexity = 0;
+      },
+      leave(): void {
+        if (complexity > MAX_COMPLEXITY) {
+          context.reportError(
+            new GraphQLError("The operation is too complex.", {
+              extensions: {
+                code: "TOO_MANY_REQUESTS",
+              },
+            }),
+          );
+        }
+      },
+    },
+    Field(node: FieldNode): void {
+      complexity += expensiveFields.has(node.name.value) ? 10 : 1;
     },
   };
 }
