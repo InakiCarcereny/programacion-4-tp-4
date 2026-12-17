@@ -1,22 +1,26 @@
 import app from './app';
 import config from './config';
 import { inicializarBase } from './inicializar';
+import { configureGraphQL } from "./graphql/server";
 
 export async function arrancar(): Promise<void> {
   try {
     await inicializarBase();
-    console.log('[origen] datos iniciales verificados en la base de datos');
-  } catch (err) {
-    console.error('[origen] no se pudieron cargar los datos iniciales:', (err as Error).message);
+    console.log("[origen] initial data verified");
+  } catch (error) {
+    console.error(
+      "[origen] initial data could not be loaded:",
+      (error as Error).message,
+    );
   }
 
+  await configureGraphQL(app);
+
   app.listen(config.port, () => {
-    // Puerto publicado en el host (docker-compose.yml). Fuera de Docker el
-    // puerto real es el de la app; dentro del contenedor se usa APP_PORT.
-    const puertoHost = process.env.APP_PORT || config.port;
-    console.log(`[origen] Cafetería Origen escuchando en http://localhost:${puertoHost}`);
-    console.log(`[origen] panel de administración: http://localhost:${puertoHost}/admin.html`);
+    const hostPort = process.env.APP_PORT || config.port;
+    console.log(
+      `[origen] Cafetería Origen listening on http://localhost:${hostPort}`,
+    );
   });
 }
-
 arrancar();
