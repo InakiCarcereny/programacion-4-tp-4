@@ -1,0 +1,114 @@
+enum ProductType {
+  ESPRESSO
+  FILTERED
+  PASTRY
+}
+
+enum OrderStatus {
+  PENDING
+  IN_PREPARATION
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum Role {
+  ADMIN
+  BARISTA
+  WAITER
+  CUSTOMER
+}
+
+type Variety {
+  name: String!
+  description: String!
+}
+
+type Product {
+  id: ID!
+  type: ProductType!
+  name: String!
+  size: String
+  coffeeGrams: Int
+  variety: Variety
+  price: Int!
+}
+
+type OrderItem {
+  product: Product!
+  quantity: Int!
+  subtotal: Int!
+}
+
+type Table {
+  id: ID!
+  number: Int!
+  orders(status: OrderStatus): [Order!]!
+}
+
+type Order {
+  id: ID!
+  table: Table
+  status: OrderStatus!
+  items: [OrderItem!]!
+  total: Int!
+  createdAt: String!
+}
+
+type Review {
+  id: ID!
+  author: String!
+  text: String!
+  rating: Int!
+  createdAt: String!
+}
+
+type User {
+  id: ID!
+  username: String!
+  role: Role!
+}
+
+type OriginReport {
+  origin: String!
+  units: Int!
+  revenue: Int!
+}
+
+input ProductFilter {
+  type: ProductType
+  origin: String
+  text: String
+  maxPrice: Int
+}
+
+input OrderItemInput {
+  productId: ID!
+  quantity: Int!
+}
+
+input NewOrderInput {
+  tableId: Int
+  items: [OrderItemInput!]!
+}
+
+type Query {
+  products(filter: ProductFilter): [Product!]!
+  product(id: ID!): Product
+  order(id: ID!): Order
+  orders(tableId: Int, status: OrderStatus): [Order!]!
+  reviews: [Review!]!
+  originReport(from: String, to: String): [OriginReport!]!
+  users: [User!]!
+  currentUser: User
+}
+
+type Mutation {
+  login(username: String!, password: String!): User!
+  logout: Boolean!
+  createOrder(input: NewOrderInput!): Order!
+  changeOrderStatus(id: ID!, status: OrderStatus!): Order!
+  createReview(text: String!, rating: Int!): Review!
+  changeUserRole(userId: ID!, role: Role!): User!
+  testConnection(host: String!): Boolean!
+}
