@@ -6,6 +6,12 @@ import path from "node:path";
 
 import type { GraphQLContext } from "./context";
 import { createGraphQLContext } from "./context";
+import {
+  aliasLimitRule,
+  depthLimitRule,
+  fieldLimitRule,
+  formatGraphQLError,
+} from "./security";
 
 const schemaPath = path.join(__dirname, "schema.graphql");
 const typeDefs = fs.readFileSync(schemaPath, "utf8");
@@ -18,6 +24,13 @@ export async function configureGraphQL(app: Express): Promise<void> {
     resolvers,
     csrfPrevention: true,
     introspection: process.env.NODE_ENV !== "production",
+    includeStacktraceInErrorResponses: false,
+    validationRules: [
+      depthLimitRule,
+      aliasLimitRule,
+      fieldLimitRule,
+    ],
+    formatError: formatGraphQLError,
   });
 
   await server.start();
