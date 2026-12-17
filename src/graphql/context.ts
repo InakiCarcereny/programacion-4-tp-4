@@ -16,10 +16,10 @@ export interface GraphQLContext {
   user: SessionUser | null;
 }
 
-export function createGraphQLContext({
+export async function createGraphQLContext({
   req,
   res,
-}: ExpressContextFunctionArgument): GraphQLContext {
+}: ExpressContextFunctionArgument): Promise<GraphQLContext> {
   const session = getSession(req);
 
   return {
