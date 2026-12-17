@@ -123,10 +123,37 @@ export function calculateDocumentSize(document: DocumentNode): number {
 export function formatGraphQLError(
   formattedError: GraphQLFormattedError,
 ): GraphQLFormattedError {
-  const code =
+  const originalCode =
     typeof formattedError.extensions?.code === "string"
       ? formattedError.extensions.code
-      : "INTERNAL_SERVER_ERROR";
+      : null;
+
+  const message = formattedError.message.toLowerCase();
+
+  const isTooManyRequests =
+    originalCode === "TOO_MANY_REQUESTS" ||
+    (
+      originalCode === "GRAPHQL_VALIDATION_FAILED" &&
+      (
+        message.includes("too many aliases") ||
+        message.includes("too many fields") ||
+        message.includes("too complex") ||
+        message.includes("maximum query depth") ||
+        message.includes("exceeds maximum depth") ||
+        message.includes("exceeds the maximum")
+      )
+    );
+
+  if (isTooManyRequests) {
+    return {
+      message: formattedError.message,
+      path: formattedError.path,
+      locations: formattedError.locations,
+      extensions: {
+        code: "TOO_MANY_REQUESTS",
+      },
+    };
+  }
 
   const safeCodes = new Set([
     "BAD_USER_INPUT",
@@ -137,7 +164,11 @@ export function formatGraphQLError(
     "INTERNAL_SERVER_ERROR",
   ]);
 
-  if (!safeCodes.has(code) || code === "INTERNAL_SERVER_ERROR") {
+  if (
+    originalCode === null ||
+    !safeCodes.has(originalCode) ||
+    originalCode === "INTERNAL_SERVER_ERROR"
+  ) {
     return {
       message: "An unexpected error occurred.",
       extensions: {
@@ -151,7 +182,7 @@ export function formatGraphQLError(
     path: formattedError.path,
     locations: formattedError.locations,
     extensions: {
-      code,
+      code: originalCode,
     },
   };
 }
