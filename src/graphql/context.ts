@@ -8,12 +8,15 @@ import type {
   Sesion as Session,
   UsuarioSesion as SessionUser,
 } from "../tipos";
+import type { GraphQLLoaders } from "./loaders";
+import { createGraphQLLoaders } from "./loaders";
 
 export interface GraphQLContext {
   request: Request;
   response: Response;
   session: Session | null;
   user: SessionUser | null;
+  loaders: GraphQLLoaders;
 }
 
 export async function createGraphQLContext({
@@ -27,5 +30,6 @@ export async function createGraphQLContext({
     response: res,
     session,
     user: session?.usuario ?? null,
+    loaders: createGraphQLLoaders(),
   };
 }
