@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "codegen": "graphql-codegen",
     "test": "node --import tsx --test --test-concurrency=1 tests/productos.test.ts tests/pedidos.test.ts tests/auth.test.ts tests/reportes.test.ts",
+    "test:unit": "vitest run",
     "test:seguridad": "node --import tsx --test --test-concurrency=1 tests/seguridad.test.ts tests/seguridad-login.test.ts tests/seguridad-fuerza-bruta.test.ts tests/graphql-security.test.ts",
     "test:todo": "node --import tsx --test --test-concurrency=1 \"tests/*.test.ts\"",
     "check:security": "node --import tsx scripts/check-security.ts"
@@ -40,6 +41,7 @@
     "@types/pg": "8.11.10",
     "@types/supertest": "6.0.2",
     "supertest": "7.0.0",
-    "typescript": "5.7.2"
+    "typescript": "5.7.2",
+    "vitest": "^5.1.2"
   }
 }

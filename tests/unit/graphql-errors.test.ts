@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "vitest";
 
 import {
   badUserInput,
@@ -9,8 +9,8 @@ import {
   toGraphQLError,
   tooManyRequests,
   unauthenticated,
-} from "../src/graphql/errors";
-import type { ErrorHttp } from "../src/tipos";
+} from "../../src/graphql/errors";
+import type { ErrorHttp } from "../../src/tipos";
 
 function errorHttp(message: string, status: number): ErrorHttp {
   const error = new Error(message) as ErrorHttp;

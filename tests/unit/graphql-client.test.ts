@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
-import { beforeEach, describe, test } from "node:test";
+import { beforeEach, describe, test } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+
+import { fileURLToPath } from "node:url";
+
+
 
 interface LlamadaFetch {
   url: unknown;
@@ -16,7 +20,7 @@ interface Cliente {
   ) => Promise<Record<string, unknown>>;
 }
 
-const rutaScript = path.join(__dirname, "../src/public/js/graphql.js");
+const rutaScript = path.join(__dirname, "../../src/public/js/graphql.js");
 
 let llamadas: LlamadaFetch[];
 let estadoRespuesta: {

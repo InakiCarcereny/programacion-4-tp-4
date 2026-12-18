@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, test } from "vitest";
 import { GraphQLError } from "graphql";
 
-import { requireAuth, requireRole } from "../src/graphql/authorization";
-import type { GraphQLContext } from "../src/graphql/context";
-import type { Rol, UsuarioSesion } from "../src/tipos";
+import { requireAuth, requireRole } from "../../src/graphql/authorization";
+import type { GraphQLContext } from "../../src/graphql/context";
+import type { Rol, UsuarioSesion } from "../../src/tipos";
 
 function usuario(rol: Rol): UsuarioSesion {
   return { id: 1, username: "usuario", nombre: "Usuario", rol };
