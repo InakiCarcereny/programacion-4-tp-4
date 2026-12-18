@@ -13,6 +13,13 @@ function contarConsultas(fragmento: string): number {
   return sentQueries.filter((text) => text.includes(fragmento)).length;
 }
 
+function sinErrores<T>(resultado: ReadonlyArray<T | Error>): T[] {
+  return resultado.map((valor) => {
+    assert.ok(!(valor instanceof Error));
+    return valor;
+  });
+}
+
 function contarPool(): void {
   const poolQuery = db.pool.query.bind(db.pool) as unknown as (
     text: string,
@@ -71,7 +78,7 @@ describe("GraphQL data loaders", () => {
     const ids = pedidos.map((pedido) => pedido.id);
     const loaders = createGraphQLLoaders();
     const consultasAntes = contarConsultas("FROM pedido_items");
-    const grupos = await loaders.itemsByOrderId.loadMany(ids);
+    const grupos = sinErrores(await loaders.itemsByOrderId.loadMany(ids));
     const consultasDespues = contarConsultas("FROM pedido_items");
 
     assert.equal(consultasDespues - consultasAntes, 1);
@@ -86,7 +93,7 @@ describe("GraphQL data loaders", () => {
 
     const loaders = createGraphQLLoaders();
     const consultasAntes = contarConsultas("FROM mesas");
-    const tables = await loaders.tablesById.loadMany(ids);
+    const tables = sinErrores(await loaders.tablesById.loadMany(ids));
     const consultasDespues = contarConsultas("FROM mesas");
 
     assert.equal(consultasDespues - consultasAntes, 1);
@@ -116,10 +123,9 @@ describe("GraphQL data loaders", () => {
 
     const loaders = createGraphQLLoaders();
     const consultasAntes = contarConsultas("FROM pedidos");
-    const grupos = await loaders.ordersByTableId.loadMany([
-      mesaUno.id,
-      mesaDos.id,
-    ]);
+    const grupos = sinErrores(
+      await loaders.ordersByTableId.loadMany([mesaUno.id, mesaDos.id]),
+    );
     const consultasDespues = contarConsultas("FROM pedidos");
 
     assert.equal(consultasDespues - consultasAntes, 1);
