@@ -66,7 +66,7 @@ export async function configureGraphQL(app: Express): Promise<void> {
         res.status(429).json({
           errors: [
             {
-              message: "Too many operations in one request.",
+              message: "Demasiadas operaciones en una sola petición.",
               extensions: {
                 code: "TOO_MANY_REQUESTS",
               },

@@ -35,7 +35,7 @@ export function aliasLimitRule(
       leave(): void {
         if (aliasCount > MAX_ALIASES) {
           context.reportError(
-            new GraphQLError("The operation contains too many aliases.", {
+            new GraphQLError("La operación contiene demasiados alias.", {
               extensions: {
                 code: "TOO_MANY_REQUESTS",
               },
@@ -65,7 +65,7 @@ export function fieldLimitRule(
       leave(): void {
         if (fieldCount > MAX_FIELDS) {
           context.reportError(
-            new GraphQLError("The operation contains too many fields.", {
+            new GraphQLError("La operación contiene demasiados campos.", {
               extensions: {
                 code: "TOO_MANY_REQUESTS",
               },
@@ -93,7 +93,7 @@ export function complexityLimitRule(
       leave(): void {
         if (complexity > MAX_COMPLEXITY) {
           context.reportError(
-            new GraphQLError("The operation is too complex.", {
+            new GraphQLError("La operación es demasiado compleja.", {
               extensions: {
                 code: "TOO_MANY_REQUESTS",
               },
@@ -130,21 +130,7 @@ export function formatGraphQLError(
 
   const message = formattedError.message.toLowerCase();
 
-  const isTooManyRequests =
-    originalCode === "TOO_MANY_REQUESTS" ||
-    (
-      originalCode === "GRAPHQL_VALIDATION_FAILED" &&
-      (
-        message.includes("too many aliases") ||
-        message.includes("too many fields") ||
-        message.includes("too complex") ||
-        message.includes("maximum query depth") ||
-        message.includes("exceeds maximum depth") ||
-        message.includes("exceeds the maximum")
-      )
-    );
-
-  if (isTooManyRequests) {
+  if (originalCode === "TOO_MANY_REQUESTS") {
     return {
       message: formattedError.message,
       path: formattedError.path,
@@ -153,6 +139,43 @@ export function formatGraphQLError(
         code: "TOO_MANY_REQUESTS",
       },
     };
+  }
+
+  const depthPatterns = [
+    "maximum query depth",
+    "exceeds maximum depth",
+    "exceeds the maximum",
+  ];
+
+  const limitPatterns = [
+    "too many aliases",
+    "too many fields",
+    "too complex",
+    "demasiados alias",
+    "demasiados campos",
+    "demasiado compleja",
+  ];
+
+  if (originalCode === "GRAPHQL_VALIDATION_FAILED") {
+    if (depthPatterns.some((patron) => message.includes(patron))) {
+      return {
+        message: "La operación es demasiado profunda.",
+        locations: formattedError.locations,
+        extensions: {
+          code: "TOO_MANY_REQUESTS",
+        },
+      };
+    }
+
+    if (limitPatterns.some((patron) => message.includes(patron))) {
+      return {
+        message: formattedError.message,
+        locations: formattedError.locations,
+        extensions: {
+          code: "TOO_MANY_REQUESTS",
+        },
+      };
+    }
   }
 
   const safeCodes = new Set([
@@ -170,7 +193,7 @@ export function formatGraphQLError(
     originalCode === "INTERNAL_SERVER_ERROR"
   ) {
     return {
-      message: "An unexpected error occurred.",
+      message: "Ocurrió un error inesperado.",
       extensions: {
         code: "INTERNAL_SERVER_ERROR",
       },
