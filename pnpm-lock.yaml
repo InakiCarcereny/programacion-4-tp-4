@@ -9,13 +9,13 @@ importers:
   .:
     dependencies:
       '@apollo/server':
-        specifier: ^4.13.0
+        specifier: 4.13.0
         version: 4.13.0(graphql@16.15.0)
       bcryptjs:
         specifier: 2.4.3
         version: 2.4.3
       dataloader:
-        specifier: ^2.2.3
+        specifier: 2.2.3
         version: 2.2.3
       express:
         specifier: 4.19.2
@@ -24,10 +24,10 @@ importers:
         specifier: 7.4.0
         version: 7.4.0(express@4.19.2)
       graphql:
-        specifier: ^16.15.0
+        specifier: 16.15.0
         version: 16.15.0
       graphql-depth-limit:
-        specifier: ^1.1.0
+        specifier: 1.1.0
         version: 1.1.0(graphql@16.15.0)
       helmet:
         specifier: 7.1.0
@@ -39,17 +39,17 @@ importers:
         specifier: 4.19.2
         version: 4.19.2
       zod:
-        specifier: ^4.6.7
+        specifier: 4.6.7
         version: 4.6.7
     devDependencies:
       '@graphql-codegen/cli':
-        specifier: ^8.0.0
+        specifier: 8.0.0
         version: 8.0.0(@types/node@22.10.0)(graphql@16.15.0)(typescript@5.7.2)
       '@graphql-codegen/typescript':
-        specifier: ^7.0.2
+        specifier: 7.0.2
         version: 7.0.2(graphql@16.15.0)
       '@graphql-codegen/typescript-resolvers':
-        specifier: ^7.0.1
+        specifier: 7.0.1
         version: 7.0.1(graphql@16.15.0)
       '@types/bcryptjs':
         specifier: 2.4.6
@@ -3576,7 +3576,7 @@ snapshots:
       etag: 1.8.1
       finalhandler: 1.3.2
       fresh: 0.5.2
-      http-errors: 2.0.0
+      http-errors: 2.0.1
       merge-descriptors: 1.0.3
       methods: 1.1.2
       on-finished: 2.4.1
@@ -3589,7 +3589,7 @@ snapshots:
       send: 0.19.2
       serve-static: 1.16.3
       setprototypeof: 1.2.0
-      statuses: 2.0.1
+      statuses: 2.0.2
       type-is: 1.6.18
       utils-merge: 1.0.1
       vary: 1.1.2
