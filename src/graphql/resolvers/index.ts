@@ -1,8 +1,10 @@
 import type { Resolvers } from "../generated";
+import { testEnvResolvers } from "./test-env";
 
-export const resolvers: Resolvers = {
+export function buildResolvers(includeTestEnv: boolean): Resolvers {
+  return {
     Query: {},
-    Mutation: {},
+    Mutation: includeTestEnv ? { ...testEnvResolvers.Mutation } : {},
     Product: {},
     Order: {},
     OrderItem: {},
@@ -11,4 +13,5 @@ export const resolvers: Resolvers = {
     User: {},
     Variety: {},
     OriginReport: {},
-};
+  };
+}

@@ -11,6 +11,7 @@ import path from "node:path";
 
 import type { GraphQLContext } from "./context";
 import { createGraphQLContext } from "./context";
+import { buildResolvers } from "./resolvers";
 import {
   aliasLimitRule,
   complexityLimitRule,
@@ -19,16 +20,27 @@ import {
   formatGraphQLError,
 } from "./security";
 
-import { resolvers } from "./resolvers";
-
 const schemaPath = path.join(__dirname, "schema.graphql");
 const typeDefs = fs.readFileSync(schemaPath, "utf8");
 
+const TEST_TYPEDEFS = `
+  type SembrarResultado {
+    pedidos: Int!
+    resenas: Int!
+  }
+
+  extend type Mutation {
+    resetear: Boolean!
+    sembrar: SembrarResultado!
+  }
+`;
 
 export async function configureGraphQL(app: Express): Promise<void> {
+  const isTest = process.env.NODE_ENV === "test";
+
   const server = new ApolloServer<GraphQLContext>({
-    typeDefs,
-    resolvers,
+    typeDefs: isTest ? [typeDefs, TEST_TYPEDEFS] : typeDefs,
+    resolvers: buildResolvers(isTest),
     csrfPrevention: true,
     introspection: process.env.NODE_ENV !== "production",
     includeStacktraceInErrorResponses: false,
