@@ -19,10 +19,11 @@ import {
   formatGraphQLError,
 } from "./security";
 
+import { resolvers } from "./resolvers";
+
 const schemaPath = path.join(__dirname, "schema.graphql");
 const typeDefs = fs.readFileSync(schemaPath, "utf8");
 
-const resolvers = {};
 
 export async function configureGraphQL(app: Express): Promise<void> {
   const server = new ApolloServer<GraphQLContext>({
