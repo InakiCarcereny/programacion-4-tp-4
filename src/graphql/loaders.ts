@@ -1,14 +1,28 @@
 import DataLoader from "dataloader";
 
 import type {
+  Mesa,
+  Numerico,
   PedidoItem as OrderItemRow,
   Producto as ProductRow,
 } from "../tipos";
 import { query } from "../db";
 
+export interface OrderTableRow {
+  id: number;
+  mesa_id: number;
+  mesa: string | null;
+  cliente: string | null;
+  estado: string;
+  total: Numerico;
+  creado_en: Date;
+}
+
 export interface GraphQLLoaders {
   productsById: DataLoader<number, ProductRow | null>;
   itemsByOrderId: DataLoader<number, OrderItemRow[]>;
+  tablesById: DataLoader<number, Mesa | null>;
+  ordersByTableId: DataLoader<number, OrderTableRow[]>;
 }
 
 async function loadProducts(
@@ -61,11 +75,56 @@ async function loadItemsByOrderId(
   return orderIds.map((orderId) => itemsByOrderId.get(orderId) ?? []);
 }
 
+async function loadTables(
+  ids: readonly number[],
+): Promise<ReadonlyArray<Mesa | null>> {
+  const result = await query<Mesa>(
+    `
+      SELECT id, numero
+      FROM mesas
+      WHERE id = ANY($1::int[])
+    `,
+    [ids],
+  );
+
+  const tablesById = new Map(result.rows.map((table) => [table.id, table]));
+
+  return ids.map((id) => tablesById.get(id) ?? null);
+}
+
+async function loadOrdersByTableId(
+  tableIds: readonly number[],
+): Promise<ReadonlyArray<OrderTableRow[]>> {
+  const result = await query<OrderTableRow>(
+    `
+      SELECT id, mesa_id, mesa, cliente, estado, total, creado_en
+      FROM pedidos
+      WHERE mesa_id = ANY($1::int[])
+      ORDER BY mesa_id, id
+    `,
+    [tableIds],
+  );
+
+  const ordersByTableId = new Map<number, OrderTableRow[]>();
+
+  for (const order of result.rows) {
+    const orders = ordersByTableId.get(order.mesa_id) ?? [];
+    orders.push(order);
+    ordersByTableId.set(order.mesa_id, orders);
+  }
+
+  return tableIds.map((tableId) => ordersByTableId.get(tableId) ?? []);
+}
+
 export function createGraphQLLoaders(): GraphQLLoaders {
   return {
     productsById: new DataLoader<number, ProductRow | null>(loadProducts),
     itemsByOrderId: new DataLoader<number, OrderItemRow[]>(
       loadItemsByOrderId,
+    ),
+    tablesById: new DataLoader<number, Mesa | null>(loadTables),
+    ordersByTableId: new DataLoader<number, OrderTableRow[]>(
+      loadOrdersByTableId,
     ),
   };
 }
