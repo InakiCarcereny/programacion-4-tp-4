@@ -320,92 +320,92 @@ export type ResolversParentTypes = {
 };
 
 export type MutationResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = {
-  changeOrderStatus: Resolver<ResolversTypes['Order'], ParentType, ContextType, RequireFields<MutationChangeOrderStatusArgs, 'id' | 'status'>>;
-  changeUserRole: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationChangeUserRoleArgs, 'role' | 'userId'>>;
-  createOrder: Resolver<ResolversTypes['Order'], ParentType, ContextType, RequireFields<MutationCreateOrderArgs, 'input'>>;
-  createReview: Resolver<ResolversTypes['Review'], ParentType, ContextType, RequireFields<MutationCreateReviewArgs, 'rating' | 'text'>>;
-  login: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationLoginArgs, 'password' | 'username'>>;
-  logout: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
-  testConnection: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationTestConnectionArgs, 'host'>>;
+  changeOrderStatus?: Resolver<ResolversTypes['Order'], ParentType, ContextType, RequireFields<MutationChangeOrderStatusArgs, 'id' | 'status'>>;
+  changeUserRole?: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationChangeUserRoleArgs, 'role' | 'userId'>>;
+  createOrder?: Resolver<ResolversTypes['Order'], ParentType, ContextType, RequireFields<MutationCreateOrderArgs, 'input'>>;
+  createReview?: Resolver<ResolversTypes['Review'], ParentType, ContextType, RequireFields<MutationCreateReviewArgs, 'rating' | 'text'>>;
+  login?: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationLoginArgs, 'password' | 'username'>>;
+  logout?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  testConnection?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationTestConnectionArgs, 'host'>>;
 };
 
 export type OrderResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Order'] = ResolversParentTypes['Order']> = {
-  createdAt: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  id: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
-  items: Resolver<Array<ResolversTypes['OrderItem']>, ParentType, ContextType>;
-  status: Resolver<ResolversTypes['OrderStatus'], ParentType, ContextType>;
-  table: Resolver<Maybe<ResolversTypes['Table']>, ParentType, ContextType>;
-  total: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  items?: Resolver<Array<ResolversTypes['OrderItem']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['OrderStatus'], ParentType, ContextType>;
+  table?: Resolver<Maybe<ResolversTypes['Table']>, ParentType, ContextType>;
+  total?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
 export type OrderItemResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['OrderItem'] = ResolversParentTypes['OrderItem']> = {
-  product: Resolver<ResolversTypes['Product'], ParentType, ContextType>;
-  quantity: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  subtotal: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  product?: Resolver<ResolversTypes['Product'], ParentType, ContextType>;
+  quantity?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  subtotal?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
 export type OriginReportResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['OriginReport'] = ResolversParentTypes['OriginReport']> = {
-  origin: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  revenue: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  units: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  origin?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  revenue?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  units?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
 };
 
 export type ProductResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Product'] = ResolversParentTypes['Product']> = {
-  coffeeGrams: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
-  id: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
-  name: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  price: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  size: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  type: Resolver<ResolversTypes['ProductType'], ParentType, ContextType>;
-  variety: Resolver<Maybe<ResolversTypes['Variety']>, ParentType, ContextType>;
+  coffeeGrams?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  price?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  size?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  type?: Resolver<ResolversTypes['ProductType'], ParentType, ContextType>;
+  variety?: Resolver<Maybe<ResolversTypes['Variety']>, ParentType, ContextType>;
 };
 
 export type QueryResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
-  currentUser: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  order: Resolver<Maybe<ResolversTypes['Order']>, ParentType, ContextType, RequireFields<QueryOrderArgs, 'id'>>;
-  orders: Resolver<Array<ResolversTypes['Order']>, ParentType, ContextType, QueryOrdersArgs>;
-  originReport: Resolver<Array<ResolversTypes['OriginReport']>, ParentType, ContextType, QueryOriginReportArgs>;
-  product: Resolver<Maybe<ResolversTypes['Product']>, ParentType, ContextType, RequireFields<QueryProductArgs, 'id'>>;
-  products: Resolver<Array<ResolversTypes['Product']>, ParentType, ContextType, QueryProductsArgs>;
-  reviews: Resolver<Array<ResolversTypes['Review']>, ParentType, ContextType>;
-  users: Resolver<Array<ResolversTypes['User']>, ParentType, ContextType>;
+  currentUser?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
+  order?: Resolver<Maybe<ResolversTypes['Order']>, ParentType, ContextType, RequireFields<QueryOrderArgs, 'id'>>;
+  orders?: Resolver<Array<ResolversTypes['Order']>, ParentType, ContextType, Partial<QueryOrdersArgs>>;
+  originReport?: Resolver<Array<ResolversTypes['OriginReport']>, ParentType, ContextType, Partial<QueryOriginReportArgs>>;
+  product?: Resolver<Maybe<ResolversTypes['Product']>, ParentType, ContextType, RequireFields<QueryProductArgs, 'id'>>;
+  products?: Resolver<Array<ResolversTypes['Product']>, ParentType, ContextType, Partial<QueryProductsArgs>>;
+  reviews?: Resolver<Array<ResolversTypes['Review']>, ParentType, ContextType>;
+  users?: Resolver<Array<ResolversTypes['User']>, ParentType, ContextType>;
 };
 
 export type ReviewResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Review'] = ResolversParentTypes['Review']> = {
-  author: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  createdAt: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  id: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
-  rating: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  text: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  author?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  rating?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  text?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };
 
 export type TableResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Table'] = ResolversParentTypes['Table']> = {
-  id: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
-  number: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  orders: Resolver<Array<ResolversTypes['Order']>, ParentType, ContextType, TableOrdersArgs>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  number?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  orders?: Resolver<Array<ResolversTypes['Order']>, ParentType, ContextType, Partial<TableOrdersArgs>>;
 };
 
 export type UserResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['User'] = ResolversParentTypes['User']> = {
-  id: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
-  role: Resolver<ResolversTypes['Role'], ParentType, ContextType>;
-  username: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  role?: Resolver<ResolversTypes['Role'], ParentType, ContextType>;
+  username?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };
 
 export type VarietyResolvers<ContextType = GraphQLContext, ParentType extends ResolversParentTypes['Variety'] = ResolversParentTypes['Variety']> = {
-  description: Resolver<ResolversTypes['String'], ParentType, ContextType>;
-  name: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  description?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };
 
 export type Resolvers<ContextType = GraphQLContext> = {
-  Mutation: MutationResolvers<ContextType>;
-  Order: OrderResolvers<ContextType>;
-  OrderItem: OrderItemResolvers<ContextType>;
-  OriginReport: OriginReportResolvers<ContextType>;
-  Product: ProductResolvers<ContextType>;
-  Query: QueryResolvers<ContextType>;
-  Review: ReviewResolvers<ContextType>;
-  Table: TableResolvers<ContextType>;
-  User: UserResolvers<ContextType>;
-  Variety: VarietyResolvers<ContextType>;
+  Mutation?: MutationResolvers<ContextType>;
+  Order?: OrderResolvers<ContextType>;
+  OrderItem?: OrderItemResolvers<ContextType>;
+  OriginReport?: OriginReportResolvers<ContextType>;
+  Product?: ProductResolvers<ContextType>;
+  Query?: QueryResolvers<ContextType>;
+  Review?: ReviewResolvers<ContextType>;
+  Table?: TableResolvers<ContextType>;
+  User?: UserResolvers<ContextType>;
+  Variety?: VarietyResolvers<ContextType>;
 };
 
