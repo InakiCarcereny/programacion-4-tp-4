@@ -61,6 +61,10 @@ export function toGraphQLError(error: unknown): GraphQLError {
     return error;
   }
 
+  if (typeof error !== "object" || error === null) {
+    return internalError();
+  }
+
   const candidate = error as Partial<ErrorHttp>;
   const status =
     typeof candidate.status === "number" ? candidate.status : undefined;
