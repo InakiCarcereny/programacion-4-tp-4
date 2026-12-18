@@ -146,4 +146,69 @@ describe("GraphQL security", () => {
     assert.ok(!responseText.includes("stack"));
     assert.ok(!responseText.includes("node_modules"));
   });
+
+  test("does not suggest field names in production", async () => {
+    const response = await request(app)
+      .post("/graphql")
+      .set("Content-Type", "application/json")
+      .send({ query: "query TypoTest { curretUser { id } }" });
+
+    const responseText = JSON.stringify(response.body);
+
+    assert.equal(response.status, 400);
+    assert.ok(!responseText.includes("Did you mean"));
+    assert.ok(!responseText.includes("currentUser"));
+    assert.equal(
+      response.body.errors[0].message,
+      "Ocurrió un error inesperado.",
+    );
+  });
+
+  test("alias limit message is in Spanish", async () => {
+    const aliases = Array.from(
+      { length: 11 },
+      (_, index) => `user${index}: currentUser { id }`,
+    ).join("\n");
+
+    const response = await request(app)
+      .post("/graphql")
+      .set("Content-Type", "application/json")
+      .send({ query: `query AliasLimitTest { ${aliases} }` });
+
+    assert.equal(response.status, 400);
+    assert.equal(
+      response.body.errors[0].message,
+      "La operación contiene demasiados alias.",
+    );
+  });
+
+  test("batching rejection message is in Spanish", async () => {
+    const operations = Array.from({ length: 6 }, () => ({
+      query: "query CurrentUser { currentUser { id } }",
+    }));
+
+    const response = await request(app)
+      .post("/graphql")
+      .set("Content-Type", "application/json")
+      .send(operations);
+
+    assert.equal(response.status, 429);
+    assert.equal(
+      response.body.errors[0].message,
+      "Demasiadas operaciones en una sola petición.",
+    );
+  });
+
+  test("unexpected errors are masked with a Spanish message", async () => {
+    const response = await request(app)
+      .post("/graphql")
+      .set("Content-Type", "application/json")
+      .send({ query: "query InvalidQuery { unknownField }" });
+
+    assert.equal(response.status, 400);
+    assert.equal(
+      response.body.errors[0].message,
+      "Ocurrió un error inesperado.",
+    );
+  });
 });
