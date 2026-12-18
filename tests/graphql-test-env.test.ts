@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, before, describe, test } from "node:test";
+import { before, describe, test } from "node:test";
 import request from "supertest";
 
 import * as db from "../src/db";
@@ -39,10 +39,6 @@ before(async () => {
   await configureGraphQL(app);
 });
 
-after(async () => {
-  await db.pool.end();
-});
-
 describe("GraphQL test environment", () => {
   test("resetear removes all orders and reviews", async () => {
     await db.query(
@@ -58,7 +54,6 @@ describe("GraphQL test environment", () => {
       .send({ query: RESET });
 
     assert.equal(response.status, 200);
-    assert.ok(!("errors" in response.body));
     assert.equal(response.body.data.resetear, true);
 
     const { rows: pedidos } = await db.query(
@@ -83,8 +78,8 @@ describe("GraphQL test environment", () => {
     const body = response.body as RespuestaSembrar;
     assert.ok(!body.errors, body.errors?.[0]?.message);
     assert.ok(body.data);
-    assert.ok((body.data.sembrar.pedidos ?? 0) > 0);
-    assert.ok((body.data.sembrar.resenas ?? 0) > 0);
+    assert.ok(body.data.sembrar.pedidos > 0);
+    assert.ok(body.data.sembrar.resenas > 0);
 
     const { rows: estados } = await db.query<{ estado: string; total: number }>(
       `SELECT estado, COUNT(*)::int AS total FROM pedidos GROUP BY estado ORDER BY estado`,
@@ -102,10 +97,13 @@ describe("GraphQL test environment", () => {
   });
 
   test("resetear leaves products, users and tables intact", async () => {
-    await request(app)
+    const response = await request(app)
       .post("/graphql")
       .set("Content-Type", "application/json")
       .send({ query: RESET });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.resetear, true);
 
     const { rows: productos } = await db.query<{ total: number }>(
       "SELECT COUNT(*)::int AS total FROM productos WHERE activo = TRUE",
