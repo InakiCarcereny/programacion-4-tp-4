@@ -231,3 +231,52 @@ El apunte es explícito: **se observa y se defiende, no se automatiza**.
 ## 7. Entregables del alumno
 
 Copiar el link del repositorio en [`Documento de Google Sheet`](https://docs.google.com/spreadsheets/d/1pDqMmQXn5BgECrv8xF_jXD2uE_Iyz9xq38HmnOxnvBU/edit?gid=0#gid=0)
+
+
+---
+
+# TP Final — de REST a GraphQL
+
+La API se migra a **GraphQL**: un único endpoint `POST /graphql` (Apollo
+Server 4 + Express), conservando las 24 correcciones de seguridad del TP4 y
+sumando las protecciones propias de GraphQL (fallas 25 a 32, ver
+[`SEGURIDAD-GRAPHQL.md`](SEGURIDAD-GRAPHQL.md)).
+
+## Niveles de test
+
+| Nivel | Comando | Dónde corre |
+|---|---|---|
+| Unitario (sin Docker) | `pnpm test:unit` | tu máquina (Vitest, `tests/unit/`) |
+| Funcional | `docker compose exec app npm test` | contenedor |
+| Seguridad | `docker compose exec app npm run test:seguridad` | contenedor |
+| Checklist estático | `docker compose exec app npm run check:security` | contenedor |
+
+El esquema SDL (`src/graphql/schema.graphql`) es la única fuente de verdad;
+`pnpm run codegen` regenera los tipos de `src/graphql/generated.ts`.
+
+## El esquema
+
+Nuestros nombres en inglés y su equivalente de referencia del TP:
+
+| Referencia del TP | Nuestro esquema |
+|---|---|
+| TipoProducto / EstadoPedido / Rol | ProductType / OrderStatus / Role |
+| Producto / ItemPedido / Mesa / Pedido | Product / OrderItem / Table / Order |
+| Resena / Usuario / ReporteOrigen | Review / User / OriginReport |
+| productos / producto / pedido / pedidos | products / product / order / orders |
+| login / logout / yo | login / logout / currentUser |
+| crearPedido / cambiarEstadoPedido | createOrder / changeOrderStatus |
+| crearResena / cambiarRol / probarConexion | createReview / changeUserRole / testConnection |
+| reportePorOrigen | originReport |
+
+## Ejemplo de operación
+
+```graphql
+mutation CrearPedido($input: NewOrderInput!) {
+  createOrder(input: $input) {
+    id
+    status
+    total
+    table { number }
+  }
+}
