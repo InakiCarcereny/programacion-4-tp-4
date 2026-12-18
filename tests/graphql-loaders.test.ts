@@ -38,12 +38,12 @@ before(async () => {
   contarPool();
 });
 
-after(async () => {
-  db.pool.query = originalPoolQuery;
-  await db.query("DELETE FROM pedidos WHERE cliente = $1", [MARCA]);
-});
-
 describe("GraphQL data loaders", () => {
+  after(async () => {
+    db.pool.query = originalPoolQuery;
+    await db.query("DELETE FROM pedidos WHERE cliente = $1", [MARCA]);
+  });
+
   test("productsById loads many products in one query", async () => {
     const { rows } = await db.query<{ id: number }>(
       "SELECT id FROM productos WHERE activo = TRUE ORDER BY id LIMIT 3",
