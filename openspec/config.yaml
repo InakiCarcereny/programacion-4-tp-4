@@ -1,0 +1,34 @@
+schema: spec-driven
+
+context: |
+  Escribir todos los artefactos en castellano; los identificadores de código y fragmentos SDL quedan en inglés.
+  Un cambio por funcionalidad o falla (las 10 funcionalidades y las fallas 25 a 32 del TP).
+  Respetar las decisiones ya tomadas en docs/graphql-CONTRATOS.md (paginación 50, estados en minúscula, autorización por campo).
+  Los tests se corren dentro de Docker: docker compose exec app npm test (el host db no resuelve fuera del contenedor).
+  Gestor de paquetes: pnpm únicamente.
+
+rules:
+  proposal:
+    - 'Declarar explícitamente qué queda fuera de alcance.'
+    - 'Referenciar el número de funcionalidad (1 a 10) o de falla (25 a 32) del TP.'
+  specs:
+    - 'Criterios de aceptación numerados (CA-1, CA-2, ...) en formato Dado / Cuando / Entonces.'
+    - 'Incluir el fragmento SDL que agrega o cambia.'
+    - 'Listar cada caso de error con su extensions.code (solo los seis códigos de src/graphql/errors.ts).'
+  design:
+    - 'Cubrir resolvers, services, loaders, validaciones Zod y riesgos de seguridad.'
+    - 'Los resolvers quedan delgados: validar entrada, controlar rol y llamar a services/.'
+  tasks:
+    - 'Tareas chicas, cada una con el test que la cubre (el nombre del test referencia su CA).'
+    - 'Ninguna tarea cierra sin su test en verde.'
+
+operations:
+  apply:
+    guidance:
+      - 'Orden TDD visible: commit test (red) antes del commit feat (green).'
+      - 'El agente JAMÁS modifica un test para que pase; si el test está mal, se corrige la spec primero, en un commit propio.'
+      - 'Los commits asistidos llevan el trailer del agente (Co-Authored-By).'
+      - 'Antes de cerrar una tarea: pnpm typecheck y la suite afectada en verde.'
+  archive:
+    guidance:
+      - 'Archivar solo con la suite completa en verde (los tests del cambio y docker compose exec app npm test).'

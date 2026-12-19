@@ -72,6 +72,13 @@ export interface Pedido {
   creado_en: Date;
 }
 
+/** Fila de la tabla `mesas`. */
+export interface Mesa {
+  id: number;
+  numero: number;
+}
+
+
 /** Fila de `pedido_items` con el nombre del producto. */
 export interface PedidoItem {
   id: number;
