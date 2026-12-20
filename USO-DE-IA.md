@@ -29,7 +29,7 @@ Formato por entrada: qué se le pidió · qué devolvió · qué estaba mal o er
 ## Entrada 4 — YAML de OpenSpec (2026-12-18)
 
 - **Pedido:** reglas del proyecto en `openspec/config.yaml` para que cada spec salga con el formato del PDF.
-- **Devolvió:** ítems de lista sin comillas que contenían `: ` (dos puntos + espacio).
+- **Devolvió:** ítems de lista sin comillas que contenían `:` (dos puntos + espacio).
 - **Error:** `could not parse config.yaml (Nested mappings are not allowed...)` — el parser los leía como claves anidadas.
 - **Detección:** `openspec update` ignoró el config con un warning en pantalla.
 - **Corrección:** ítems comillados con comillas simples; el config volvió a parsear.
@@ -41,3 +41,11 @@ Formato por entrada: qué se le pidió · qué devolvió · qué estaba mal o er
 - **Error:** Apollo recodea los errores de validación como `GRAPHQL_VALIDATION_FAILED`, y el matching por texto en inglés era el mecanismo que restauraba el código. Con los mensajes en castellano, los alias y la complejidad cayeron al enmascarado (`INTERNAL_SERVER_ERROR`).
 - **Detección:** corrida de `tests/graphql-security.test.ts` — los dos tests viejos de alias y complejidad se pusieron en rojo (regresión visible antes del commit).
 - **Corrección:** patrones en ambos idiomas y la rama de límites devuelve el mensaje original. Los 11 tests en verde.
+
+## Entrada 6 — Enum generado vs. union de strings (2026-12-20)
+
+- **Pedido:** resolver de `products`/`product` con mapeo de `ProductType`.
+- **Devolvió:** tipo local `ProductType` como union de strings y `z.enum([...])`.
+- **Error:** `pnpm typecheck` — `"ESPRESSO"` no es asignable a `ProductType`, porque `generated.ts` lo exporta como `enum` real (`ProductType.Espresso = 'ESPRESSO'`), no como union.
+- **Detección:** `npm run typecheck` antes del commit verde.
+- **Corrección:** usar el enum importado de `../generated` y `z.nativeEnum(ProductType)` en vez de `z.enum([...])`.
