@@ -35,3 +35,15 @@ de esa fila. Mis resolvers devuelven siempre ese formato. La query
 - Saltos de estado: la transición se valida en el servidor.
 - Condición de carrera: el `UPDATE` condicionado evita pisar un cambio ajeno.
 - Mensajes (fallas 22 y 31): fijos, sin reflejar la entrada.
+
+## Relación con la especificación `06-cola-de-la-barra`
+
+La especificación 06 (persona 2) describe `Query.orders` y también
+`Mutation.changeOrderStatus` con acceso para barista, mozo y admin y sin validar
+la transición. El TP final pide otra cosa: solo BARISTA y ADMIN, y solo las
+transiciones válidas. Este cambio **reemplaza** la parte de `changeOrderStatus`
+de la 06; `Query.orders` sigue siendo de la 06 y no se toca.
+
+Como `index.ts` carga `barResolvers.Mutation` después de `orderResolvers.Mutation`,
+la versión de `bar.ts` es la que responde. Los tests unitarios de la 06 que
+cubrían el comportamiento viejo (CA-6 y CA-7) se actualizan en su propio commit.
