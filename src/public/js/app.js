@@ -332,37 +332,71 @@
 
 	/* --------------------------------------------------------------- reseñas */
 	function cargarReseñas() {
-		return api("/comentarios").then((resp) => {
-			var cont = $("#lista-resenas");
-			if (
-				!resp.ok ||
-				!resp.data.comentarios ||
-				resp.data.comentarios.length === 0
-			) {
+		var cont = $("#lista-resenas");
+		return OperacionesResenas.listarResenas().then(
+			(resenas) => {
+				if (resenas.length === 0) {
+					reemplazarHijos(cont, [
+						crearEl("p", { class: "empty" }, [
+							"Todavía no hay reseñas. ¡Sé el primero!",
+						]),
+					]);
+					return;
+				}
+
+				reemplazarHijos(
+					cont,
+					resenas.map((r) =>
+						crearEl("article", { class: "review" }, [
+							crearEl("div", { class: "review-head" }, [
+								crearEl("span", { class: "review-author" }, [texto(r.author)]),
+								crearEl("span", { class: "review-stars" }, [
+									OperacionesResenas.estrellas(r.rating),
+								]),
+							]),
+							crearEl("p", { class: "review-text" }, [texto(r.text)]),
+						]),
+					),
+				);
+			},
+			(error) => {
 				reemplazarHijos(cont, [
-					crearEl("p", { class: "empty" }, [
-						"Todavía no hay reseñas. ¡Sé el primero!",
-					]),
+					crearEl("p", { class: "empty" }, [texto(error.message)]),
 				]);
-				return;
-			}
+			},
+		);
+	}
 
-			var reseñas = resp.data.comentarios.map((c) => {
-				var estrellas = "";
-				var i;
-				for (i = 0; i < Number(c.calificacion || 0); i++) estrellas += "★";
+	function mostrarSesionResenas(usuario) {
+		$("#resena-login").hidden = usuario !== null;
+		$("#resena-sesion").textContent = usuario
+			? "Publicás como " + usuario.username + "."
+			: "";
+	}
 
-				return crearEl("article", { class: "review" }, [
-					crearEl("div", { class: "review-head" }, [
-						crearEl("span", { class: "review-author" }, [texto(c.autor)]),
-						crearEl("span", { class: "review-stars" }, [estrellas]),
-					]),
-					crearEl("p", { class: "review-text" }, [texto(c.texto)]),
-				]);
-			});
+	function cargarSesionResenas() {
+		return OperacionesResenas.usuarioActual().then(mostrarSesionResenas, () =>
+			mostrarSesionResenas(null),
+		);
+	}
 
-			reemplazarHijos(cont, reseñas);
-		});
+	function ingresarResena() {
+		var feedback = $("#resena-feedback");
+		OperacionesResenas.iniciarSesion(
+			$("#resena-usuario").value,
+			$("#resena-clave").value,
+		).then(
+			(usuario) => {
+				$("#resena-clave").value = "";
+				feedback.className = "form-feedback";
+				feedback.textContent = "";
+				mostrarSesionResenas(usuario);
+			},
+			(error) => {
+				feedback.className = "form-feedback is-error";
+				feedback.textContent = error.message;
+			},
+		);
 	}
 
 	function enviarReseña(evento) {
@@ -371,22 +405,23 @@
 		feedback.className = "form-feedback";
 		feedback.textContent = "Publicando…";
 
-		postJSON("/comentarios", {
-			autor: $("#resena-autor").value,
-			texto: $("#resena-texto").value,
-			calificacion: Number($("#resena-calificacion").value),
-		}).then((resp) => {
-			if (!resp.ok) {
+		OperacionesResenas.crearResena(
+			$("#resena-texto").value,
+			Number($("#resena-calificacion").value),
+		).then(
+			() => {
+				feedback.className = "form-feedback is-ok";
+				feedback.textContent = "¡Gracias por tu reseña!";
+				$("#form-resena").reset();
+				cargarReseñas();
+			},
+			(error) => {
+				// El texto y el puntaje se conservan para poder reintentar.
 				feedback.className = "form-feedback is-error";
-				feedback.textContent =
-					"No se pudo publicar: " + (resp.data.error || "error desconocido");
-				return;
-			}
-			feedback.className = "form-feedback is-ok";
-			feedback.textContent = "¡Gracias por tu reseña!";
-			$("#form-resena").reset();
-			cargarReseñas();
-		});
+				feedback.textContent = "No se pudo publicar: " + error.message;
+				cargarSesionResenas();
+			},
+		);
 	}
 
 	/* ------------------------------------------------------------- listeners */
@@ -435,6 +470,13 @@
 
 		$("#form-pedido").addEventListener("submit", enviarPedido);
 		$("#form-resena").addEventListener("submit", enviarReseña);
+		$("#resena-ingresar").addEventListener("click", ingresarResena);
+		$("#resena-clave").addEventListener("keydown", (e) => {
+			if (e.key !== "Enter") return;
+			e.preventDefault();
+			ingresarResena();
+		});
+		cargarSesionResenas();
 
 		api(urlCatalogo()).then((resp) => {
 			if (resp.ok) {
