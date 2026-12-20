@@ -94,7 +94,7 @@ describe("Query.products / Query.product (funcionalidad #2 y #3)", () => {
     const resultado = await ejecutar(PRODUCTS_QUERY);
 
     assert.equal(resultado.errors, undefined);
-    assert.deepEqual(resultado.data?.products, [
+    assert.deepEqual(JSON.parse(JSON.stringify(resultado.data?.products)), [
       {
         id: "1",
         type: "ESPRESSO",
