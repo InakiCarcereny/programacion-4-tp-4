@@ -95,21 +95,17 @@ describe("operations/bar.js", () => {
 
   test("CA-3: a PENDING order can be prepared or cancelled", () => {
     const acciones = cargarModulo().accionesDeEstado("PENDING");
-    assert.deepEqual(
-      acciones.map((a) => [a.texto, a.status]),
-      [
-        ["Preparar", "IN_PREPARATION"],
-        ["Cancelar", "CANCELLED"],
-      ],
-    );
+    assert.deepEqual(plano(acciones.map((a) => [a.texto, a.status])), [
+      ["Preparar", "IN_PREPARATION"],
+      ["Cancelar", "CANCELLED"],
+    ]);
   });
 
   test("CA-4: an IN_PREPARATION order can be marked ready", () => {
     const acciones = cargarModulo().accionesDeEstado("IN_PREPARATION");
-    assert.deepEqual(
-      acciones.map((a) => [a.texto, a.status]),
-      [["Marcar listo", "READY"]],
-    );
+    assert.deepEqual(plano(acciones.map((a) => [a.texto, a.status])), [
+      ["Marcar listo", "READY"],
+    ]);
   });
 
   test("CA-5: other statuses offer no actions", () => {
