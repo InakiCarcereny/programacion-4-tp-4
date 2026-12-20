@@ -47,8 +47,15 @@ export async function autenticar(username: string, password: string): Promise<Us
 }
 
 /** Lista todos los usuarios (para el panel de administración). */
-export async function listar(): Promise<Usuario[]> {
-  const { rows } = await db.query<Usuario>('SELECT * FROM usuarios ORDER BY id');
+export type UsuarioPublico = Omit<Usuario, 'password'>;
+
+const MAX_USUARIOS = 50;
+
+export async function listar(): Promise<UsuarioPublico[]> {
+  const { rows } = await db.query<UsuarioPublico>(
+    'SELECT id, username, rol, nombre, creado_en FROM usuarios ORDER BY id LIMIT $1',
+    [MAX_USUARIOS]
+  );
   return rows;
 }
 
