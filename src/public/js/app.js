@@ -2,458 +2,510 @@
    Cafetería Origen — lógica del sitio público
    ============================================================================= */
 (() => {
-	var API = "/api";
-	var CARRITO_KEY = "origen.carrito";
+  var API = "/api";
+  var CARRITO_KEY = "origen.carrito";
 
-	var estado = {
-		tipo: "",
-		variedad: "",
-		q: "",
-		carrito: cargarCarrito(),
-	};
+  var TIPO_A_ENUM = {
+    espresso: "ESPRESSO",
+    filtrado: "FILTERED",
+    pasteleria: "PASTRY",
+  };
 
-	/* ---------------------------------------------------------------- utils */
-	function $(sel) {
-		return document.querySelector(sel);
-	}
+  var ESTADO_A_TEXTO = {
+    PENDING: "Pendiente",
+    IN_PREPARATION: "En preparación",
+    READY: "Listo",
+    DELIVERED: "Entregado",
+    CANCELLED: "Cancelado",
+  };
 
-	function money(valor) {
-		var n = Number(valor || 0);
-		return n.toLocaleString("es-AR", { style: "currency", currency: "ARS" });
-	}
+  var estado = {
+    tipo: "",
+    variedad: "",
+    q: "",
+    carrito: cargarCarrito(),
+  };
 
-	function texto(valor) {
-		return valor == null ? "" : String(valor);
-	}
+  /* ---------------------------------------------------------------- utils */
+  function $(sel) {
+    return document.querySelector(sel);
+  }
 
-	function crearEl(tag, opciones, hijos) {
-		var nodo = document.createElement(tag);
-		opciones = opciones || {};
-		Object.keys(opciones).forEach((clave) => {
-			if (clave === "class") nodo.className = opciones[clave];
-			else nodo.setAttribute(clave, opciones[clave]);
-		});
-		(hijos || []).forEach((hijo) => {
-			if (hijo == null) return;
-			nodo.appendChild(
-				typeof hijo === "string" ? document.createTextNode(hijo) : hijo,
-			);
-		});
-		return nodo;
-	}
+  function money(valor) {
+    var n = Number(valor || 0);
+    return n.toLocaleString("es-AR", { style: "currency", currency: "ARS" });
+  }
 
-	function vaciar(nodo) {
-		while (nodo.firstChild) nodo.removeChild(nodo.firstChild);
-	}
+  function texto(valor) {
+    return valor == null ? "" : String(valor);
+  }
 
-	function reemplazarHijos(nodo, hijos) {
-		vaciar(nodo);
-		(hijos || []).forEach((hijo) => {
-			if (hijo == null) return;
-			nodo.appendChild(
-				typeof hijo === "string" ? document.createTextNode(hijo) : hijo,
-			);
-		});
-	}
+  function crearEl(tag, opciones, hijos) {
+    var nodo = document.createElement(tag);
+    opciones = opciones || {};
+    Object.keys(opciones).forEach((clave) => {
+      if (clave === "class") nodo.className = opciones[clave];
+      else nodo.setAttribute(clave, opciones[clave]);
+    });
+    (hijos || []).forEach((hijo) => {
+      if (hijo == null) return;
+      nodo.appendChild(
+        typeof hijo === "string" ? document.createTextNode(hijo) : hijo,
+      );
+    });
+    return nodo;
+  }
 
-	function api(url, opciones) {
-		return fetch(API + url, opciones).then((res) =>
-			res
-				.json()
-				.catch(() => ({}))
-				.then((data) => ({ ok: res.ok, status: res.status, data: data })),
-		);
-	}
+  function vaciar(nodo) {
+    while (nodo.firstChild) nodo.removeChild(nodo.firstChild);
+  }
 
-	function postJSON(url, cuerpo) {
-		return api(url, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(cuerpo || {}),
-		});
-	}
+  function reemplazarHijos(nodo, hijos) {
+    vaciar(nodo);
+    (hijos || []).forEach((hijo) => {
+      if (hijo == null) return;
+      nodo.appendChild(
+        typeof hijo === "string" ? document.createTextNode(hijo) : hijo,
+      );
+    });
+  }
 
-	function guardarCarrito() {
-		try {
-			localStorage.setItem(CARRITO_KEY, JSON.stringify(estado.carrito));
-		} catch (e) {}
-	}
+  function api(url, opciones) {
+    return fetch(API + url, opciones).then((res) =>
+      res
+        .json()
+        .catch(() => ({}))
+        .then((data) => ({ ok: res.ok, status: res.status, data: data })),
+    );
+  }
 
-	function cargarCarrito() {
-		try {
-			return JSON.parse(localStorage.getItem(CARRITO_KEY)) || [];
-		} catch (e) {
-			return [];
-		}
-	}
+  function postJSON(url, cuerpo) {
+    return api(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpo || {}),
+    });
+  }
 
-	/* ------------------------------------------------------------- catálogo */
-	function urlCatalogo() {
-		var params = new URLSearchParams();
-		if (estado.tipo) params.set("tipo", estado.tipo);
-		if (estado.variedad) params.set("variedad", estado.variedad);
-		if (estado.q) params.set("q", estado.q);
-		var s = params.toString();
-		return "/productos" + (s ? "?" + s : "");
-	}
+  function guardarCarrito() {
+    try {
+      localStorage.setItem(CARRITO_KEY, JSON.stringify(estado.carrito));
+    } catch (e) {}
+  }
 
-	function cargarProductos() {
-		return api(urlCatalogo()).then((resp) => {
-			if (!resp.ok) {
-				renderErrorProductos(resp.data && resp.data.error);
-				return;
-			}
-			renderProductos(resp.data.productos);
-			renderResultado(resp.data.filtros, resp.data.total);
-		});
-	}
+  function cargarCarrito() {
+    try {
+      return JSON.parse(localStorage.getItem(CARRITO_KEY)) || [];
+    } catch (e) {
+      return [];
+    }
+  }
 
-	function renderProductos(productos) {
-		var grid = $("#productos-grid");
+  /* ------------------------------------------------------------- catálogo */
+  function construirFiltro() {
+    var filtro = {};
+    if (estado.tipo) filtro.type = estado.tipo;
+    if (estado.variedad) filtro.origin = estado.variedad;
+    if (estado.q) filtro.text = estado.q;
+    return filtro;
+  }
 
-		if (!productos || productos.length === 0) {
-			reemplazarHijos(grid, [
-				crearEl("p", { class: "empty" }, [
-					"No encontramos productos con esos filtros.",
-				]),
-			]);
-			return;
-		}
+  function cargarProductos() {
+    return obtenerProductos(construirFiltro())
+      .then((productos) => {
+        window.__productos = {};
+        (productos || []).forEach((p) => {
+          window.__productos[p.id] = p;
+        });
+        renderProductos(productos);
+        renderResultado(productos ? productos.length : 0);
+      })
+      .catch((error) => {
+        renderErrorProductos(error.message);
+      });
+  }
 
-		var tarjetas = productos.map((p) => {
-			window.__productos[p.id] = p;
+  function renderProductos(productos) {
+    var grid = $("#productos-grid");
 
-			var tags = [crearEl("span", { class: "tag" }, [texto(p.tipo)])];
-			if (p.variedad)
-				tags.push(
-					crearEl("span", { class: "tag tag-origen" }, [texto(p.variedad)]),
-				);
-			if (p.tamano)
-				tags.push(crearEl("span", { class: "tag" }, [texto(p.tamano)]));
+    if (!productos || productos.length === 0) {
+      reemplazarHijos(grid, [
+        crearEl("p", { class: "empty" }, [
+          "No encontramos productos con esos filtros.",
+        ]),
+      ]);
+      return;
+    }
 
-			return crearEl("article", { class: "product-card" }, [
-				crearEl("div", { class: "product-top" }, [
-					crearEl("h3", { class: "product-name" }, [texto(p.nombre)]),
-					crearEl("span", { class: "product-price" }, [money(p.precio)]),
-				]),
-				crearEl("div", { class: "product-tags" }, tags),
-				crearEl("p", { class: "product-desc" }, [texto(p.descripcion)]),
-				crearEl(
-					"button",
-					{
-						class: "btn btn-ghost btn-agregar",
-						type: "button",
-						"data-id": texto(p.id),
-					},
-					["Agregar"],
-				),
-			]);
-		});
+    var tarjetas = productos.map((p) => {
+      var tags = [crearEl("span", { class: "tag" }, [texto(p.type)])];
+      if (p.variety && p.variety.name)
+        tags.push(
+          crearEl("span", { class: "tag tag-origen" }, [texto(p.variety.name)]),
+        );
+      if (p.size) tags.push(crearEl("span", { class: "tag" }, [texto(p.size)]));
 
-		reemplazarHijos(grid, tarjetas);
-	}
+      var hijosCard = [
+        crearEl("div", { class: "product-top" }, [
+          crearEl("h3", { class: "product-name" }, [texto(p.name)]),
+          crearEl("span", { class: "product-price" }, [money(p.price)]),
+        ]),
+        crearEl("div", { class: "product-tags" }, tags),
+      ];
 
-	function renderResultado(filtros, total) {
-		var contenedor = $("#resultado-busqueda");
+      if (p.variety && p.variety.description) {
+        hijosCard.push(
+          crearEl("p", { class: "product-desc" }, [
+            texto(p.variety.description),
+          ]),
+        );
+      }
 
-		if (filtros && filtros.q) {
-			reemplazarHijos(contenedor, [
-				"Resultados para ",
-				crearEl("strong", {}, [texto(filtros.q)]),
-				" — " + total + " producto(s)",
-			]);
-		} else {
-			contenedor.textContent = total + " producto(s) en el menú";
-		}
-	}
+      hijosCard.push(
+        crearEl(
+          "button",
+          {
+            class: "btn btn-ghost btn-agregar",
+            type: "button",
+            "data-id": texto(p.id),
+          },
+          ["Agregar"],
+        ),
+      );
 
-	function renderErrorProductos(mensaje) {
-		var grid = $("#productos-grid");
-		reemplazarHijos(grid, [
-			crearEl("p", { class: "empty" }, [
-				"No se pudo cargar el menú: " + texto(mensaje || "error desconocido"),
-			]),
-		]);
-	}
+      return crearEl("article", { class: "product-card" }, hijosCard);
+    });
 
-	/* --------------------------------------------------------------- carrito */
-	function agregarAlCarrito(productoId) {
-		var existente = null;
-		for (var i = 0; i < estado.carrito.length; i++) {
-			if (String(estado.carrito[i].id) === String(productoId))
-				existente = estado.carrito[i];
-		}
-		if (existente) {
-			existente.cantidad += 1;
-		} else {
-			estado.carrito.push({
-				id: productoId,
-				nombre: window.__productos[productoId]
-					? window.__productos[productoId].nombre
-					: "Producto",
-				precio: window.__productos[productoId]
-					? window.__productos[productoId].precio
-					: 0,
-				cantidad: 1,
-			});
-		}
-		guardarCarrito();
-		renderCarrito();
-	}
+    reemplazarHijos(grid, tarjetas);
+  }
 
-	function cambiarCantidad(indice, delta) {
-		var item = estado.carrito[indice];
-		if (!item) return;
-		item.cantidad += delta;
-		if (item.cantidad <= 0) estado.carrito.splice(indice, 1);
-		guardarCarrito();
-		renderCarrito();
-	}
+  function renderResultado(total) {
+    var contenedor = $("#resultado-busqueda");
 
-	function quitarDelCarrito(indice) {
-		estado.carrito.splice(indice, 1);
-		guardarCarrito();
-		renderCarrito();
-	}
+    if (estado.q) {
+      reemplazarHijos(contenedor, [
+        "Resultados para ",
+        crearEl("strong", {}, [texto(estado.q)]),
+        " — " + total + " producto(s)",
+      ]);
+    } else {
+      contenedor.textContent = total + " producto(s) en el menú";
+    }
+  }
 
-	function renderCarrito() {
-		var cont = $("#carrito");
-		var lista = $("#resumen-carrito");
-		var total = 0;
+  function renderErrorProductos(mensaje) {
+    var grid = $("#productos-grid");
+    reemplazarHijos(grid, [
+      crearEl("p", { class: "empty" }, [
+        "No se pudo cargar el menú: " + texto(mensaje || "error desconocido"),
+      ]),
+    ]);
+  }
 
-		if (estado.carrito.length === 0) {
-			reemplazarHijos(cont, [
-				crearEl("p", { class: "empty" }, ["El carrito está vacío."]),
-			]);
-			reemplazarHijos(lista, []);
-			$("#resumen-total").textContent = money(0);
-			return;
-		}
+  /* --------------------------------------------------------------- carrito */
+  function agregarAlCarrito(productoId) {
+    var existente = null;
+    for (var i = 0; i < estado.carrito.length; i++) {
+      if (String(estado.carrito[i].id) === String(productoId))
+        existente = estado.carrito[i];
+    }
+    if (existente) {
+      existente.cantidad += 1;
+    } else {
+      var producto = window.__productos[productoId];
+      estado.carrito.push({
+        id: productoId,
+        nombre: producto ? producto.name : "Producto",
+        precio: producto ? producto.price : 0,
+        cantidad: 1,
+      });
+    }
+    guardarCarrito();
+    renderCarrito();
+  }
 
-		var items = [];
-		var filas = [];
+  function cambiarCantidad(indice, delta) {
+    var item = estado.carrito[indice];
+    if (!item) return;
+    item.cantidad += delta;
+    if (item.cantidad <= 0) estado.carrito.splice(indice, 1);
+    guardarCarrito();
+    renderCarrito();
+  }
 
-		estado.carrito.forEach((item, i) => {
-			var subtotal = item.precio * item.cantidad;
-			total += subtotal;
+  function quitarDelCarrito(indice) {
+    estado.carrito.splice(indice, 1);
+    guardarCarrito();
+    renderCarrito();
+  }
 
-			items.push(
-				crearEl("div", { class: "cart-item" }, [
-					crearEl("div", {}, [
-						crearEl("div", { class: "cart-item-name" }, [texto(item.nombre)]),
-						crearEl("div", { class: "cart-item-meta" }, [
-							money(item.precio) + " c/u",
-						]),
-					]),
-					crearEl("div", { class: "qty-control" }, [
-						crearEl(
-							"button",
-							{ type: "button", "data-acc": "menos", "data-i": String(i) },
-							["\u2212"],
-						),
-						crearEl("span", {}, [String(item.cantidad)]),
-						crearEl(
-							"button",
-							{ type: "button", "data-acc": "mas", "data-i": String(i) },
-							["+"],
-						),
-					]),
-					crearEl("div", {}, [
-						crearEl("div", { class: "cart-item-price" }, [money(subtotal)]),
-						crearEl(
-							"button",
-							{
-								type: "button",
-								class: "link-danger",
-								"data-acc": "quitar",
-								"data-i": String(i),
-							},
-							["Quitar"],
-						),
-					]),
-				]),
-			);
+  function renderCarrito() {
+    var cont = $("#carrito");
+    var lista = $("#resumen-carrito");
+    var total = 0;
 
-			filas.push(
-				crearEl("li", {}, [
-					crearEl("span", {}, [texto(item.nombre) + " × " + item.cantidad]),
-					crearEl("span", {}, [money(item.precio * item.cantidad)]),
-				]),
-			);
-		});
+    if (estado.carrito.length === 0) {
+      reemplazarHijos(cont, [
+        crearEl("p", { class: "empty" }, ["El carrito está vacío."]),
+      ]);
+      reemplazarHijos(lista, []);
+      $("#resumen-total").textContent = money(0);
+      return;
+    }
 
-		reemplazarHijos(cont, items);
-		reemplazarHijos(lista, filas);
-		$("#resumen-total").textContent = money(total);
-	}
+    var items = [];
+    var filas = [];
 
-	/* ---------------------------------------------------------------- pedidos */
-	function enviarPedido(evento) {
-		evento.preventDefault();
-		var feedback = $("#pedido-feedback");
-		feedback.className = "form-feedback";
-		feedback.textContent = "Enviando…";
+    estado.carrito.forEach((item, i) => {
+      var subtotal = item.precio * item.cantidad;
+      total += subtotal;
 
-		postJSON("/pedidos", {
-			mesa: $("#pedido-mesa").value,
-			cliente: $("#pedido-cliente").value,
-			items: estado.carrito.map((item) => ({
-				productoId: item.id,
-				cantidad: item.cantidad,
-			})),
-		})
-			.then((resp) => {
-				if (!resp.ok) {
-					feedback.className = "form-feedback is-error";
-					feedback.textContent =
-						"No pudimos enviar el pedido: " +
-						(resp.data.error || "error desconocido");
-					return;
-				}
-				feedback.className = "form-feedback is-ok";
-				feedback.textContent =
-					"¡Pedido #" +
-					resp.data.id +
-					" recibido! Total " +
-					money(resp.data.total) +
-					". Te atendemos en la mesa " +
-					resp.data.mesa +
-					".";
-				estado.carrito = [];
-				guardarCarrito();
-				renderCarrito();
-				$("#form-pedido").reset();
-			})
-			.catch(() => {
-				feedback.className = "form-feedback is-error";
-				feedback.textContent = "Error de conexión con el servidor.";
-			});
-	}
+      items.push(
+        crearEl("div", { class: "cart-item" }, [
+          crearEl("div", {}, [
+            crearEl("div", { class: "cart-item-name" }, [texto(item.nombre)]),
+            crearEl("div", { class: "cart-item-meta" }, [
+              money(item.precio) + " c/u",
+            ]),
+          ]),
+          crearEl("div", { class: "qty-control" }, [
+            crearEl(
+              "button",
+              { type: "button", "data-acc": "menos", "data-i": String(i) },
+              ["\u2212"],
+            ),
+            crearEl("span", {}, [String(item.cantidad)]),
+            crearEl(
+              "button",
+              { type: "button", "data-acc": "mas", "data-i": String(i) },
+              ["+"],
+            ),
+          ]),
+          crearEl("div", {}, [
+            crearEl("div", { class: "cart-item-price" }, [money(subtotal)]),
+            crearEl(
+              "button",
+              {
+                type: "button",
+                class: "link-danger",
+                "data-acc": "quitar",
+                "data-i": String(i),
+              },
+              ["Quitar"],
+            ),
+          ]),
+        ]),
+      );
 
-	/* --------------------------------------------------------------- reseñas */
-	function cargarReseñas() {
-		return api("/comentarios").then((resp) => {
-			var cont = $("#lista-resenas");
-			if (
-				!resp.ok ||
-				!resp.data.comentarios ||
-				resp.data.comentarios.length === 0
-			) {
-				reemplazarHijos(cont, [
-					crearEl("p", { class: "empty" }, [
-						"Todavía no hay reseñas. ¡Sé el primero!",
-					]),
-				]);
-				return;
-			}
+      filas.push(
+        crearEl("li", {}, [
+          crearEl("span", {}, [texto(item.nombre) + " × " + item.cantidad]),
+          crearEl("span", {}, [money(item.precio * item.cantidad)]),
+        ]),
+      );
+    });
 
-			var reseñas = resp.data.comentarios.map((c) => {
-				var estrellas = "";
-				var i;
-				for (i = 0; i < Number(c.calificacion || 0); i++) estrellas += "★";
+    reemplazarHijos(cont, items);
+    reemplazarHijos(lista, filas);
+    $("#resumen-total").textContent = money(total);
+  }
 
-				return crearEl("article", { class: "review" }, [
-					crearEl("div", { class: "review-head" }, [
-						crearEl("span", { class: "review-author" }, [texto(c.autor)]),
-						crearEl("span", { class: "review-stars" }, [estrellas]),
-					]),
-					crearEl("p", { class: "review-text" }, [texto(c.texto)]),
-				]);
-			});
+  /* ---------------------------------------------------------------- pedidos */
+  function enviarPedido(evento) {
+    evento.preventDefault();
+    var feedback = $("#pedido-feedback");
+    feedback.className = "form-feedback";
+    feedback.textContent = "Enviando…";
 
-			reemplazarHijos(cont, reseñas);
-		});
-	}
+    var input = {
+      tableId: parseInt($("#pedido-mesa").value, 10),
+      items: estado.carrito.map((item) => ({
+        productId: item.id,
+        quantity: item.cantidad,
+      })),
+    };
 
-	function enviarReseña(evento) {
-		evento.preventDefault();
-		var feedback = $("#resena-feedback");
-		feedback.className = "form-feedback";
-		feedback.textContent = "Publicando…";
+    crearPedido(input)
+      .then((pedido) => {
+        feedback.className = "form-feedback is-ok";
+        feedback.textContent =
+          "¡Pedido #" +
+          pedido.id +
+          " recibido! Total " +
+          money(pedido.total) +
+          ". Te atendemos en la mesa " +
+          (pedido.table ? pedido.table.number : "-") +
+          ".";
+        estado.carrito = [];
+        guardarCarrito();
+        renderCarrito();
+        $("#form-pedido").reset();
+      })
+      .catch((error) => {
+        feedback.className = "form-feedback is-error";
+        feedback.textContent = "No pudimos enviar el pedido: " + error.message;
+      });
+  }
 
-		postJSON("/comentarios", {
-			autor: $("#resena-autor").value,
-			texto: $("#resena-texto").value,
-			calificacion: Number($("#resena-calificacion").value),
-		}).then((resp) => {
-			if (!resp.ok) {
-				feedback.className = "form-feedback is-error";
-				feedback.textContent =
-					"No se pudo publicar: " + (resp.data.error || "error desconocido");
-				return;
-			}
-			feedback.className = "form-feedback is-ok";
-			feedback.textContent = "¡Gracias por tu reseña!";
-			$("#form-resena").reset();
-			cargarReseñas();
-		});
-	}
+  function consultarEstadoPedido() {
+    var resultado = $("#seguimiento-resultado");
+    var id = $("#seguimiento-id").value.trim();
 
-	/* ------------------------------------------------------------- listeners */
-	function init() {
-		window.__productos = {};
+    if (!id) {
+      resultado.className = "form-feedback is-error";
+      resultado.textContent = "Ingresá un número de pedido.";
+      return;
+    }
 
-		// Filtros
-		document.querySelectorAll(".chip").forEach((chip) => {
-			chip.addEventListener("click", () => {
-				document.querySelectorAll(".chip").forEach((c) => {
-					c.classList.remove("is-active");
-				});
-				chip.classList.add("is-active");
-				estado.tipo = chip.getAttribute("data-tipo");
-				cargarProductos();
-			});
-		});
+    resultado.className = "form-feedback";
+    resultado.textContent = "Consultando…";
 
-		$("#filtro-variedad").addEventListener("change", (e) => {
-			estado.variedad = e.target.value;
-			cargarProductos();
-		});
+    obtenerPedido(id)
+      .then((pedido) => {
+        if (!pedido) {
+          resultado.className = "form-feedback is-error";
+          resultado.textContent = "No encontramos un pedido con ese número.";
+          return;
+        }
+        var detalle = pedido.items
+          .map((it) => it.quantity + "× " + it.product.name)
+          .join(", ");
+        resultado.className = "form-feedback is-ok";
+        resultado.textContent =
+          "Pedido #" +
+          pedido.id +
+          " — " +
+          (ESTADO_A_TEXTO[pedido.status] || pedido.status) +
+          ". Mesa " +
+          (pedido.table ? pedido.table.number : "-") +
+          ". Total " +
+          money(pedido.total) +
+          ". Items: " +
+          detalle;
+      })
+      .catch((error) => {
+        resultado.className = "form-feedback is-error";
+        resultado.textContent =
+          "No pudimos consultar el pedido: " + error.message;
+      });
+  }
 
-		var temporizador = null;
-		$("#filtro-busqueda").addEventListener("input", (e) => {
-			estado.q = e.target.value;
-			clearTimeout(temporizador);
-			temporizador = setTimeout(cargarProductos, 250);
-		});
+  /* --------------------------------------------------------------- reseñas */
+  function cargarReseñas() {
+    return api("/comentarios").then((resp) => {
+      var cont = $("#lista-resenas");
+      if (
+        !resp.ok ||
+        !resp.data.comentarios ||
+        resp.data.comentarios.length === 0
+      ) {
+        reemplazarHijos(cont, [
+          crearEl("p", { class: "empty" }, [
+            "Todavía no hay reseñas. ¡Sé el primero!",
+          ]),
+        ]);
+        return;
+      }
 
-		$("#productos-grid").addEventListener("click", (e) => {
-			var btn = e.target.closest(".btn-agregar");
-			if (!btn) return;
-			agregarAlCarrito(btn.getAttribute("data-id"));
-		});
+      var reseñas = resp.data.comentarios.map((c) => {
+        var estrellas = "";
+        var i;
+        for (i = 0; i < Number(c.calificacion || 0); i++) estrellas += "★";
 
-		$("#carrito").addEventListener("click", (e) => {
-			var btn = e.target.closest("button");
-			if (!btn) return;
-			var i = Number(btn.getAttribute("data-i"));
-			var accion = btn.getAttribute("data-acc");
-			if (accion === "mas") cambiarCantidad(i, 1);
-			else if (accion === "menos") cambiarCantidad(i, -1);
-			else if (accion === "quitar") quitarDelCarrito(i);
-		});
+        return crearEl("article", { class: "review" }, [
+          crearEl("div", { class: "review-head" }, [
+            crearEl("span", { class: "review-author" }, [texto(c.autor)]),
+            crearEl("span", { class: "review-stars" }, [estrellas]),
+          ]),
+          crearEl("p", { class: "review-text" }, [texto(c.texto)]),
+        ]);
+      });
 
-		$("#form-pedido").addEventListener("submit", enviarPedido);
-		$("#form-resena").addEventListener("submit", enviarReseña);
+      reemplazarHijos(cont, reseñas);
+    });
+  }
 
-		api(urlCatalogo()).then((resp) => {
-			if (resp.ok) {
-				(resp.data.productos || []).forEach((p) => {
-					window.__productos[p.id] = p;
-				});
-				renderProductos(resp.data.productos);
-				renderResultado(resp.data.filtros, resp.data.total);
-			} else {
-				renderErrorProductos(resp.data.error);
-			}
-		});
-		cargarReseñas();
-		renderCarrito();
-	}
+  function enviarReseña(evento) {
+    evento.preventDefault();
+    var feedback = $("#resena-feedback");
+    feedback.className = "form-feedback";
+    feedback.textContent = "Publicando…";
 
-	if (document.readyState === "loading") {
-		document.addEventListener("DOMContentLoaded", init);
-	} else {
-		init();
-	}
+    postJSON("/comentarios", {
+      autor: $("#resena-autor").value,
+      texto: $("#resena-texto").value,
+      calificacion: Number($("#resena-calificacion").value),
+    }).then((resp) => {
+      if (!resp.ok) {
+        feedback.className = "form-feedback is-error";
+        feedback.textContent =
+          "No se pudo publicar: " + (resp.data.error || "error desconocido");
+        return;
+      }
+      feedback.className = "form-feedback is-ok";
+      feedback.textContent = "¡Gracias por tu reseña!";
+      $("#form-resena").reset();
+      cargarReseñas();
+    });
+  }
+
+  /* ------------------------------------------------------------- listeners */
+  function init() {
+    window.__productos = {};
+
+    // Filtros
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        document.querySelectorAll(".chip").forEach((c) => {
+          c.classList.remove("is-active");
+        });
+        chip.classList.add("is-active");
+        var valor = chip.getAttribute("data-tipo");
+        estado.tipo = valor ? TIPO_A_ENUM[valor] : "";
+        cargarProductos();
+      });
+    });
+
+    $("#filtro-variedad").addEventListener("change", (e) => {
+      estado.variedad = e.target.value;
+      cargarProductos();
+    });
+
+    var temporizador = null;
+    $("#filtro-busqueda").addEventListener("input", (e) => {
+      estado.q = e.target.value;
+      clearTimeout(temporizador);
+      temporizador = setTimeout(cargarProductos, 250);
+    });
+
+    $("#productos-grid").addEventListener("click", (e) => {
+      var btn = e.target.closest(".btn-agregar");
+      if (!btn) return;
+      agregarAlCarrito(btn.getAttribute("data-id"));
+    });
+
+    $("#carrito").addEventListener("click", (e) => {
+      var btn = e.target.closest("button");
+      if (!btn) return;
+      var i = Number(btn.getAttribute("data-i"));
+      var accion = btn.getAttribute("data-acc");
+      if (accion === "mas") cambiarCantidad(i, 1);
+      else if (accion === "menos") cambiarCantidad(i, -1);
+      else if (accion === "quitar") quitarDelCarrito(i);
+    });
+
+    $("#form-pedido").addEventListener("submit", enviarPedido);
+    $("#btn-consultar-pedido").addEventListener("click", consultarEstadoPedido);
+    $("#form-resena").addEventListener("submit", enviarReseña);
+
+    cargarProductos();
+    cargarReseñas();
+    renderCarrito();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 })();
