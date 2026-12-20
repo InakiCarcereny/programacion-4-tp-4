@@ -119,6 +119,36 @@ describe("Query.products / Query.product (funcionalidad #2 y #3)", () => {
     );
   });
 
+  test("CA-3: traduce el filtro origin (GraphQL) a variedad", async () => {
+    vi.mocked(catalogoService.listar).mockResolvedValue([]);
+
+    await ejecutar(PRODUCTS_QUERY, { filter: { origin: "Etiopía" } });
+
+    expect(catalogoService.listar).toHaveBeenCalledWith(
+      expect.objectContaining({ variedad: "Etiopía" }),
+    );
+  });
+
+  test("CA-4: traduce el filtro text (GraphQL) a q", async () => {
+    vi.mocked(catalogoService.listar).mockResolvedValue([]);
+
+    await ejecutar(PRODUCTS_QUERY, { filter: { text: "muffin" } });
+
+    expect(catalogoService.listar).toHaveBeenCalledWith(
+      expect.objectContaining({ q: "muffin" }),
+    );
+  });
+
+  test("CA-5: traduce el filtro maxPrice (GraphQL) a precioMax", async () => {
+    vi.mocked(catalogoService.listar).mockResolvedValue([]);
+
+    await ejecutar(PRODUCTS_QUERY, { filter: { maxPrice: 5000 } });
+
+    expect(catalogoService.listar).toHaveBeenCalledWith(
+      expect.objectContaining({ precioMax: 5000 }),
+    );
+  });
+
   test("CA-6: product(id) inexistente devuelve null, no error", async () => {
     vi.mocked(catalogoService.obtener).mockResolvedValue(null);
 
