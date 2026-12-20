@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { calcularPrecio } from "../../catalogo";
 import * as pedidosService from "../../services/pedidos.service";
-import type { Pedido } from "../../tipos";
+import type { Pedido, ProductoConPrecio } from "../../tipos";
 import { badUserInput, internalError, toGraphQLError } from "../errors";
 import type { Order, Resolvers, Table } from "../generated";
 import { OrderStatus } from "../generated";
 import { enteroEntre, idPositivo, validar } from "../validation";
+import { mapearProducto } from "./product";
 
 const ESTADO_DB_A_GRAPHQL: Record<string, OrderStatus> = {
   pendiente: OrderStatus.Pending,
@@ -44,7 +46,7 @@ function mapearPedidoBase(pedido: Pedido): Order & { mesaId: number | null } {
     total: Number(pedido.total),
     createdAt: pedido.creado_en.toISOString(),
     table: null, // lo resuelve Order.table
-    items: [], // lo resuelve Order.items (próximo spec)
+    items: [], // lo resuelve Order.items
     mesaId: pedido.mesa_id,
   };
 }
@@ -53,7 +55,17 @@ export const orderResolvers: Pick<
   Resolvers,
   "Query" | "Mutation" | "Order" | "OrderItem"
 > = {
-  Query: {},
+  Query: {
+    order: async (_parent, args) => {
+      const id = validar(idPositivo, args.id);
+      try {
+        const pedido = await pedidosService.obtenerPorId(id);
+        return pedido ? mapearPedidoBase(pedido) : null;
+      } catch (error) {
+        throw toGraphQLError(error);
+      }
+    },
+  },
   Mutation: {
     createOrder: async (_parent, args, context) => {
       const input = validar(nuevoPedidoEsquema, args.input);
@@ -92,6 +104,30 @@ export const orderResolvers: Pick<
       }
       return { id: String(mesa.id), number: mesa.numero, orders: [] } as Table;
     },
+    items: async (parent, _args, context) => {
+      const orderId = Number((parent as Order & { mesaId: number | null }).id);
+      const filas = await context.loaders.itemsByOrderId.load(orderId);
+      return filas.map((fila) => ({
+        quantity: fila.cantidad,
+        subtotal: fila.cantidad * Number(fila.precio_unitario),
+        product: null, // lo resuelve OrderItem.product
+        productoId: fila.producto_id,
+      })) as unknown as Order["items"];
+    },
   },
-  OrderItem: {},
+  OrderItem: {
+    product: async (parent, _args, context) => {
+      const productoId = (parent as unknown as { productoId: number })
+        .productoId;
+      const producto = await context.loaders.productsById.load(productoId);
+      if (!producto) {
+        throw internalError();
+      }
+      const productoConPrecio: ProductoConPrecio = {
+        ...producto,
+        precio: calcularPrecio(producto),
+      };
+      return mapearProducto(productoConPrecio);
+    },
+  },
 };

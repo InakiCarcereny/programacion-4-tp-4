@@ -267,3 +267,12 @@ export async function crearConMesa(datos: NuevoPedidoGraphQL): Promise<Pedido> {
 
   return pedido;
 }
+
+/** Busca un pedido por id, sin sus ítems (para GraphQL: los ítems se resuelven vía loader). */
+export async function obtenerPorId(id: number): Promise<Pedido | null> {
+  const { rows } = await db.query<Pedido>(
+    "SELECT * FROM pedidos WHERE id = $1",
+    [id],
+  );
+  return rows[0] ?? null;
+}

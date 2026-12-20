@@ -28,7 +28,7 @@ export const filtroProductosEsquema = z
   })
   .nullish();
 
-function mapearProducto(producto: ProductoConPrecio) {
+export function mapearProducto(producto: ProductoConPrecio) {
   return {
     id: String(producto.id),
     type: TIPO_DB_A_GRAPHQL[producto.tipo],
