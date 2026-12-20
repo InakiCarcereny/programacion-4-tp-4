@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cola de la barra — Cafetería Origen</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/barra.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9749;</text></svg>">
+</head>
+<body class="admin-body">
+
+<header class="site-header admin-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark">O</span>
+      <span class="brand-text">
+        <strong>Origen</strong>
+        <small>cola de la barra</small>
+      </span>
+    </a>
+    <div class="admin-user" id="barra-usuario"></div>
+  </div>
+</header>
+
+<main class="wrap barra-main">
+  <section class="card form-card" id="barra-login" hidden>
+    <h2>Iniciá sesión</h2>
+    <p>La cola es para el personal de la barra.</p>
+    <label class="field">
+      <span>Usuario</span>
+      <input type="text" id="barra-usuario-input" autocomplete="username" maxlength="40">
+    </label>
+    <label class="field">
+      <span>Contraseña</span>
+      <input type="password" id="barra-clave-input" autocomplete="current-password" maxlength="100">
+    </label>
+    <button type="button" class="btn" id="barra-ingresar">Ingresar</button>
+  </section>
+
+  <p class="form-feedback" id="barra-mensaje" role="status"></p>
+
+  <div class="barra-columnas" id="barra-cola" hidden>
+    <section>
+      <h2>Pendientes <span class="barra-contador" id="barra-contador-pendientes"></span></h2>
+      <div id="barra-pendientes" class="barra-lista"></div>
+    </section>
+    <section>
+      <h2>En preparación <span class="barra-contador" id="barra-contador-preparacion"></span></h2>
+      <div id="barra-preparacion" class="barra-lista"></div>
+    </section>
+  </div>
+</main>
+
+<script src="/js/graphql.js"></script>
+<script src="/js/operations/bar.js"></script>
+<script src="/js/barra.js"></script>
+</body>
+</html>
