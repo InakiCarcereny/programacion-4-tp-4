@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { GraphQLContext } from "../../src/graphql/context";
 import { buildResolvers } from "../../src/graphql/resolvers";
 import * as pedidosService from "../../src/services/pedidos.service";
-import type { Pedido } from "../../src/tipos";
+import type { Pedido, UsuarioSesion } from "../../src/tipos";
 
 vi.mock("../../src/services/pedidos.service");
 
@@ -28,6 +28,7 @@ async function ejecutar(
   query: string,
   variables: Record<string, unknown>,
   loaders: LoadersFalsos,
+  usuario: UsuarioSesion | null = null,
 ) {
   const server = new ApolloServer<GraphQLContext>({
     typeDefs,
@@ -39,7 +40,7 @@ async function ejecutar(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     response: {} as any,
     session: null,
-    user: null,
+    user: usuario,
     loaders: loaders as unknown as GraphQLContext["loaders"],
   };
   const respuesta = await server.executeOperation(
@@ -61,6 +62,11 @@ function pedidoDeFixture(overrides: Partial<Pedido> = {}): Pedido {
     creado_en: new Date("2026-01-01T00:00:00Z"),
     ...overrides,
   };
+}
+
+function usuarioDeFixture(rol: string): UsuarioSesion {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { id: 1, username: "staff", rol, nombre: "Staff" } as any;
 }
 
 const CREATE_ORDER = `
@@ -351,5 +357,176 @@ describe("Query.order (funcionalidad #5)", () => {
     assert.equal(respuesta.data?.order, null);
     assert.equal(respuesta.errors?.[0]?.extensions?.code, "BAD_USER_INPUT");
     expect(pedidosService.obtenerPorId).not.toHaveBeenCalled();
+  });
+});
+
+const ORDERS_QUERY = `
+  query Orders($tableId: Int, $status: OrderStatus) {
+    orders(tableId: $tableId, status: $status) {
+      id
+      status
+    }
+  }
+`;
+
+const CHANGE_STATUS_MUTATION = `
+  mutation ChangeOrderStatus($id: ID!, $status: OrderStatus!) {
+    changeOrderStatus(id: $id, status: $status) {
+      id
+      status
+    }
+  }
+`;
+
+describe("Query.orders (funcionalidad #6)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("CA-1: un barista sin filtros recibe la lista mapeada", async () => {
+    vi.mocked(pedidosService.listarConFiltros).mockResolvedValue([
+      pedidoDeFixture({ id: 31, estado: "pendiente" }),
+      pedidoDeFixture({ id: 32, estado: "listo" }),
+    ]);
+
+    const loaders = crearLoadersFalsos();
+    const respuesta = await ejecutar(
+      ORDERS_QUERY,
+      {},
+      loaders,
+      usuarioDeFixture("barista"),
+    );
+
+    assert.equal(respuesta.errors, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(respuesta.data?.orders)), [
+      { id: "31", status: "PENDING" },
+      { id: "32", status: "READY" },
+    ]);
+  });
+
+  test("CA-2: filtro status=PENDING se mapea a ['pendiente','abierto']", async () => {
+    vi.mocked(pedidosService.listarConFiltros).mockResolvedValue([]);
+
+    const loaders = crearLoadersFalsos();
+    await ejecutar(
+      ORDERS_QUERY,
+      { status: "PENDING" },
+      loaders,
+      usuarioDeFixture("barista"),
+    );
+
+    expect(pedidosService.listarConFiltros).toHaveBeenCalledWith({
+      estados: ["pendiente", "abierto"],
+    });
+  });
+
+  test("CA-3: filtro tableId se pasa como mesaId", async () => {
+    vi.mocked(pedidosService.listarConFiltros).mockResolvedValue([]);
+
+    const loaders = crearLoadersFalsos();
+    await ejecutar(
+      ORDERS_QUERY,
+      { tableId: 4 },
+      loaders,
+      usuarioDeFixture("barista"),
+    );
+
+    expect(pedidosService.listarConFiltros).toHaveBeenCalledWith({
+      mesaId: 4,
+    });
+  });
+
+  test("CA-4: sin sesión devuelve UNAUTHENTICATED y no consulta el service", async () => {
+    const loaders = crearLoadersFalsos();
+    const respuesta = await ejecutar(ORDERS_QUERY, {}, loaders);
+
+    assert.equal(respuesta.errors?.[0]?.extensions?.code, "UNAUTHENTICATED");
+    expect(pedidosService.listarConFiltros).not.toHaveBeenCalled();
+  });
+
+  test("CA-5: sin rol de staff devuelve FORBIDDEN y no consulta el service", async () => {
+    const loaders = crearLoadersFalsos();
+    const respuesta = await ejecutar(
+      ORDERS_QUERY,
+      {},
+      loaders,
+      usuarioDeFixture("cliente"),
+    );
+
+    assert.equal(respuesta.errors?.[0]?.extensions?.code, "FORBIDDEN");
+    expect(pedidosService.listarConFiltros).not.toHaveBeenCalled();
+  });
+});
+
+describe("Mutation.changeOrderStatus (funcionalidad #6)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("CA-6: un barista cambia el estado y recibe el pedido actualizado", async () => {
+    vi.mocked(pedidosService.cambiarEstado).mockResolvedValue(
+      pedidoDeFixture({ estado: "en_preparacion" }),
+    );
+
+    const loaders = crearLoadersFalsos();
+    const respuesta = await ejecutar(
+      CHANGE_STATUS_MUTATION,
+      { id: "31", status: "IN_PREPARATION" },
+      loaders,
+      usuarioDeFixture("barista"),
+    );
+
+    assert.equal(respuesta.errors, undefined);
+    expect(pedidosService.cambiarEstado).toHaveBeenCalledWith(
+      31,
+      "en_preparacion",
+    );
+    assert.deepEqual(
+      JSON.parse(JSON.stringify(respuesta.data?.changeOrderStatus)),
+      {
+        id: "31",
+        status: "IN_PREPARATION",
+      },
+    );
+  });
+
+  test("CA-7: pedido inexistente devuelve NOT_FOUND", async () => {
+    vi.mocked(pedidosService.cambiarEstado).mockResolvedValue(null);
+
+    const loaders = crearLoadersFalsos();
+    const respuesta = await ejecutar(
+      CHANGE_STATUS_MUTATION,
+      { id: "999", status: "READY" },
+      loaders,
+      usuarioDeFixture("barista"),
+    );
+
+    assert.equal(respuesta.errors?.[0]?.extensions?.code, "NOT_FOUND");
+  });
+
+  test("CA-8: id inválido devuelve BAD_USER_INPUT y no consulta el service", async () => {
+    const loaders = crearLoadersFalsos();
+    const respuesta = await ejecutar(
+      CHANGE_STATUS_MUTATION,
+      { id: "-1", status: "READY" },
+      loaders,
+      usuarioDeFixture("barista"),
+    );
+
+    assert.equal(respuesta.errors?.[0]?.extensions?.code, "BAD_USER_INPUT");
+    expect(pedidosService.cambiarEstado).not.toHaveBeenCalled();
+  });
+
+  test("CA-9: sin rol de staff devuelve FORBIDDEN y no consulta el service", async () => {
+    const loaders = crearLoadersFalsos();
+    const respuesta = await ejecutar(
+      CHANGE_STATUS_MUTATION,
+      { id: "31", status: "READY" },
+      loaders,
+      usuarioDeFixture("cliente"),
+    );
+
+    assert.equal(respuesta.errors?.[0]?.extensions?.code, "FORBIDDEN");
+    expect(pedidosService.cambiarEstado).not.toHaveBeenCalled();
   });
 });
