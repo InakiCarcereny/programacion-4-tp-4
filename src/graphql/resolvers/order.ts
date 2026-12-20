@@ -2,7 +2,13 @@ import { z } from "zod";
 import { calcularPrecio } from "../../catalogo";
 import * as pedidosService from "../../services/pedidos.service";
 import type { Pedido, ProductoConPrecio } from "../../tipos";
-import { badUserInput, internalError, toGraphQLError } from "../errors";
+import { requireRole } from "../authorization";
+import {
+  badUserInput,
+  internalError,
+  notFound,
+  toGraphQLError,
+} from "../errors";
 import type { Order, Resolvers, Table } from "../generated";
 import { OrderStatus } from "../generated";
 import { enteroEntre, idPositivo, validar } from "../validation";
@@ -24,6 +30,32 @@ function mapearEstado(estado: string): OrderStatus {
   }
   return mapeado;
 }
+
+const ESTADO_GRAPHQL_A_DB_FILTRO: Record<OrderStatus, string[]> = {
+  [OrderStatus.Pending]: ["pendiente", "abierto"],
+  [OrderStatus.InPreparation]: ["en_preparacion"],
+  [OrderStatus.Ready]: ["listo"],
+  [OrderStatus.Delivered]: ["entregado"],
+  [OrderStatus.Cancelled]: ["cancelado"],
+};
+
+const ESTADO_GRAPHQL_A_DB: Record<OrderStatus, string> = {
+  [OrderStatus.Pending]: "pendiente",
+  [OrderStatus.InPreparation]: "en_preparacion",
+  [OrderStatus.Ready]: "listo",
+  [OrderStatus.Delivered]: "entregado",
+  [OrderStatus.Cancelled]: "cancelado",
+};
+
+const filtroOrdersEsquema = z.object({
+  tableId: z.coerce.number().int().positive().nullish(),
+  status: z.nativeEnum(OrderStatus).nullish(),
+});
+
+const cambiarEstadoEsquema = z.object({
+  id: idPositivo,
+  status: z.nativeEnum(OrderStatus),
+});
 
 const itemPedidoEsquema = z.object({
   productId: idPositivo,
@@ -65,6 +97,21 @@ export const orderResolvers: Pick<
         throw toGraphQLError(error);
       }
     },
+    orders: async (_parent, args, context) => {
+      const filtro = validar(filtroOrdersEsquema, args);
+      requireRole(context, "barista", "mozo", "admin");
+      try {
+        const pedidos = await pedidosService.listarConFiltros({
+          ...(filtro.tableId ? { mesaId: filtro.tableId } : {}),
+          ...(filtro.status
+            ? { estados: ESTADO_GRAPHQL_A_DB_FILTRO[filtro.status] }
+            : {}),
+        });
+        return pedidos.map(mapearPedidoBase);
+      } catch (error) {
+        throw toGraphQLError(error);
+      }
+    },
   },
   Mutation: {
     createOrder: async (_parent, args, context) => {
@@ -86,6 +133,22 @@ export const orderResolvers: Pick<
             cantidad: item.quantity,
           })),
         });
+        return mapearPedidoBase(pedido);
+      } catch (error) {
+        throw toGraphQLError(error);
+      }
+    },
+    changeOrderStatus: async (_parent, args, context) => {
+      const input = validar(cambiarEstadoEsquema, args);
+      requireRole(context, "barista", "mozo", "admin");
+      try {
+        const pedido = await pedidosService.cambiarEstado(
+          input.id,
+          ESTADO_GRAPHQL_A_DB[input.status],
+        );
+        if (!pedido) {
+          throw notFound("El pedido no existe.");
+        }
         return mapearPedidoBase(pedido);
       } catch (error) {
         throw toGraphQLError(error);

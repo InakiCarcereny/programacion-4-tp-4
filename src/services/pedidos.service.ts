@@ -276,3 +276,36 @@ export async function obtenerPorId(id: number): Promise<Pedido | null> {
   );
   return rows[0] ?? null;
 }
+
+export interface FiltrosPedidosGraphQL {
+  mesaId?: number;
+  estados?: string[];
+}
+
+/** Lista pedidos con filtros opcionales, para la cola de la barra (GraphQL). */
+export async function listarConFiltros(
+  filtros: FiltrosPedidosGraphQL,
+): Promise<Pedido[]> {
+  const condiciones: string[] = [];
+  const params: unknown[] = [];
+
+  if (filtros.mesaId !== undefined) {
+    params.push(filtros.mesaId);
+    condiciones.push(`mesa_id = $${params.length}`);
+  }
+
+  if (filtros.estados !== undefined) {
+    params.push(filtros.estados);
+    condiciones.push(`estado = ANY($${params.length}::text[])`);
+  }
+
+  const where =
+    condiciones.length > 0 ? `WHERE ${condiciones.join(" AND ")}` : "";
+
+  const { rows } = await db.query<Pedido>(
+    `SELECT * FROM pedidos ${where} ORDER BY creado_en DESC LIMIT 50`,
+    params,
+  );
+
+  return rows;
+}
