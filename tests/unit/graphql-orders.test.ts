@@ -215,3 +215,141 @@ describe("Mutation.createOrder (funcionalidad #4)", () => {
     );
   });
 });
+
+const ORDER_QUERY = `
+  query Order($id: ID!) {
+    order(id: $id) {
+      id
+      status
+      total
+      table { number }
+      items {
+        quantity
+        subtotal
+        product { id name }
+      }
+    }
+  }
+`;
+
+describe("Query.order (funcionalidad #5)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("CA-1: devuelve el pedido con mesa, estado e items resueltos", async () => {
+    vi.mocked(pedidosService.obtenerPorId).mockResolvedValue(pedidoDeFixture());
+
+    const loaders = crearLoadersFalsos();
+    loaders.tablesById.load.mockResolvedValue({ id: 4, numero: 4 });
+    loaders.itemsByOrderId.load.mockResolvedValue([
+      {
+        id: 1,
+        pedido_id: 31,
+        producto_id: 5,
+        cantidad: 2,
+        precio_unitario: 2500,
+        producto_nombre: "Espresso Brasil",
+      },
+      {
+        id: 2,
+        pedido_id: 31,
+        producto_id: 7,
+        cantidad: 1,
+        precio_unitario: 3000,
+        producto_nombre: "Medialuna",
+      },
+    ]);
+    loaders.productsById.load.mockImplementation((id: number) => {
+      if (id === 5) {
+        return Promise.resolve({
+          id: 5,
+          tipo: "espresso",
+          nombre: "Espresso Brasil",
+          tamano: "chico",
+          gramos: 18,
+          variedad: "Brasil",
+          precio_base: 500,
+          precio_por_gramo: 111,
+          activo: true,
+        });
+      }
+      if (id === 7) {
+        return Promise.resolve({
+          id: 7,
+          tipo: "pasteleria",
+          nombre: "Medialuna",
+          tamano: null,
+          gramos: null,
+          variedad: null,
+          precio_base: 3000,
+          precio_por_gramo: 0,
+          activo: true,
+        });
+      }
+      return Promise.resolve(null);
+    });
+
+    const respuesta = await ejecutar(ORDER_QUERY, { id: "31" }, loaders);
+
+    assert.equal(respuesta.errors, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(respuesta.data?.order)), {
+      id: "31",
+      status: "PENDING",
+      total: 17220,
+      table: { number: 4 },
+      items: [
+        {
+          quantity: 2,
+          subtotal: 5000,
+          product: { id: "5", name: "Espresso Brasil" },
+        },
+        {
+          quantity: 1,
+          subtotal: 3000,
+          product: { id: "7", name: "Medialuna" },
+        },
+      ],
+    });
+  });
+
+  test("CA-2: sin mesa, table es null y no se consulta tablesById", async () => {
+    vi.mocked(pedidosService.obtenerPorId).mockResolvedValue(
+      pedidoDeFixture({ mesa_id: null }),
+    );
+
+    const loaders = crearLoadersFalsos();
+    loaders.itemsByOrderId.load.mockResolvedValue([]);
+
+    const respuesta = await ejecutar(ORDER_QUERY, { id: "31" }, loaders);
+
+    assert.equal(respuesta.errors, undefined);
+    assert.deepEqual(JSON.parse(JSON.stringify(respuesta.data?.order)), {
+      id: "31",
+      status: "PENDING",
+      total: 17220,
+      table: null,
+      items: [],
+    });
+    expect(loaders.tablesById.load).not.toHaveBeenCalled();
+  });
+
+  test("CA-3: id inexistente devuelve null sin error", async () => {
+    vi.mocked(pedidosService.obtenerPorId).mockResolvedValue(null);
+
+    const loaders = crearLoadersFalsos();
+    const respuesta = await ejecutar(ORDER_QUERY, { id: "999" }, loaders);
+
+    assert.equal(respuesta.errors, undefined);
+    assert.equal(respuesta.data?.order, null);
+  });
+
+  test("CA-4: id inválido devuelve BAD_USER_INPUT y no consulta el service", async () => {
+    const loaders = crearLoadersFalsos();
+    const respuesta = await ejecutar(ORDER_QUERY, { id: "-1" }, loaders);
+
+    assert.equal(respuesta.data?.order, null);
+    assert.equal(respuesta.errors?.[0]?.extensions?.code, "BAD_USER_INPUT");
+    expect(pedidosService.obtenerPorId).not.toHaveBeenCalled();
+  });
+});
