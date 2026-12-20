@@ -59,9 +59,15 @@ function validarComentario({
   };
 }
 
-export async function listar(): Promise<Comentario[]> {
+const MAX_COMENTARIOS_LISTADO = 50;
+
+export async function listar(
+  limite: number = MAX_COMENTARIOS_LISTADO,
+): Promise<Comentario[]> {
+  const tope = Math.min(Math.max(Math.trunc(limite), 1), MAX_COMENTARIOS_LISTADO);
   const { rows } = await db.query<Comentario>(
-    "SELECT * FROM comentarios ORDER BY id DESC",
+    "SELECT * FROM comentarios ORDER BY id DESC LIMIT $1",
+    [tope],
   );
   return rows;
 }
