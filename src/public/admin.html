@@ -57,6 +57,7 @@
           <button class="btn btn-ghost" id="btn-logout">Cerrar sesión</button>
         </div>
       </div>
+      <p class="form-feedback" id="panel-feedback" role="alert"></p>
 
       <nav class="tabs" id="tabs">
         <button class="tab is-active" data-vista="resumen">Resumen</button>
@@ -152,8 +153,12 @@
           <h3>Ventas por origen</h3>
           <div class="inline-form">
             <label class="field">
-              <span>Origen</span>
-              <input type="text" id="reporte-variedad" placeholder="Brasil">
+              <span>Desde</span>
+              <input type="date" id="reporte-desde">
+            </label>
+            <label class="field">
+              <span>Hasta</span>
+              <input type="date" id="reporte-hasta">
             </label>
             <button class="btn btn-primary" id="btn-reporte-variedad">Consultar</button>
           </div>
@@ -167,6 +172,7 @@
         <div class="card">
           <h3>Usuarios del sistema</h3>
           <div class="table-wrap"><table id="tabla-usuarios"></table></div>
+          <p class="form-feedback" id="usuarios-feedback" role="alert"></p>
         </div>
         <div class="card">
           <h3>Cambiar mi contraseña</h3>
@@ -207,6 +213,9 @@
   </div>
 </main>
 
+<script src="/js/graphql.js"></script>
+<script src="/js/operations/auth.js"></script>
+<script src="/js/operations/admin.js"></script>
 <script src="/js/admin.js"></script>
 </body>
 </html>
