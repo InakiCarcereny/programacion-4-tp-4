@@ -309,3 +309,19 @@ export async function listarConFiltros(
 
   return rows;
 }
+
+/**
+ * Cambia el estado solo si el pedido sigue en alguno de los estados `desde`.
+ * Devuelve null si otro cambio llegó primero (o si el pedido no existe).
+ */
+export async function cambiarEstadoSi(
+  id: Id,
+  desde: string[],
+  hacia: string,
+): Promise<Pedido | null> {
+  const { rows } = await db.query<Pedido>(
+    "UPDATE pedidos SET estado = $1 WHERE id = $2 AND estado = ANY($3::text[]) RETURNING *",
+    [hacia, id, desde],
+  );
+  return rows[0] || null;
+}
