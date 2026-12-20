@@ -464,7 +464,10 @@ describe("Mutation.changeOrderStatus (funcionalidad #6)", () => {
   });
 
   test("CA-6: un barista cambia el estado y recibe el pedido actualizado", async () => {
-    vi.mocked(pedidosService.cambiarEstado).mockResolvedValue(
+    vi.mocked(pedidosService.obtenerPorId).mockResolvedValue(
+      pedidoDeFixture({ estado: "pendiente" }),
+    );
+    vi.mocked(pedidosService.cambiarEstadoSi).mockResolvedValue(
       pedidoDeFixture({ estado: "en_preparacion" }),
     );
 
@@ -477,8 +480,9 @@ describe("Mutation.changeOrderStatus (funcionalidad #6)", () => {
     );
 
     assert.equal(respuesta.errors, undefined);
-    expect(pedidosService.cambiarEstado).toHaveBeenCalledWith(
+    expect(pedidosService.cambiarEstadoSi).toHaveBeenCalledWith(
       31,
+      ["pendiente", "abierto"],
       "en_preparacion",
     );
     assert.deepEqual(
@@ -491,7 +495,7 @@ describe("Mutation.changeOrderStatus (funcionalidad #6)", () => {
   });
 
   test("CA-7: pedido inexistente devuelve NOT_FOUND", async () => {
-    vi.mocked(pedidosService.cambiarEstado).mockResolvedValue(null);
+    vi.mocked(pedidosService.obtenerPorId).mockResolvedValue(null);
 
     const loaders = crearLoadersFalsos();
     const respuesta = await ejecutar(
