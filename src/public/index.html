@@ -220,10 +220,19 @@
       <div class="reviews-layout">
         <form class="card form-card" id="form-resena">
           <h3>Dejá tu reseña</h3>
-          <label class="field">
-            <span>Tu nombre</span>
-            <input type="text" id="resena-autor" name="autor" required minlength="2" maxlength="40" placeholder="¿Cómo te llamás?">
-          </label>
+          <div class="review-login" id="resena-login" hidden>
+            <p>Iniciá sesión para dejar tu reseña.</p>
+            <label class="field">
+              <span>Usuario</span>
+              <input type="text" id="resena-usuario" autocomplete="username" maxlength="40">
+            </label>
+            <label class="field">
+              <span>Contraseña</span>
+              <input type="password" id="resena-clave" autocomplete="current-password" maxlength="100">
+            </label>
+            <button type="button" class="btn btn-block" id="resena-ingresar">Ingresar</button>
+          </div>
+          <p class="form-feedback" id="resena-sesion"></p>
           <label class="field">
             <span>Puntuación</span>
             <select id="resena-calificacion" name="calificacion" required>
@@ -236,7 +245,7 @@
           </label>
           <label class="field">
             <span>Tu opinión</span>
-            <textarea id="resena-texto" name="texto" rows="4" required minlength="3" maxlength="280" placeholder="¿Qué te gustó?"></textarea>
+            <textarea id="resena-texto" name="texto" rows="4" required minlength="1" maxlength="500" placeholder="¿Qué te gustó?"></textarea>
           </label>
           <button type="submit" class="btn btn-primary btn-block">Publicar reseña</button>
           <p class="form-feedback" id="resena-feedback"></p>
@@ -265,6 +274,7 @@
 </footer>
 
 <script src="/js/graphql.js"></script>
+<script src="/js/operations/reviews.js"></script>
 <script src="/js/operations/products.js"></script>
 <script src="/js/operations/orders.js"></script>
 <script src="/js/app.js"></script>
