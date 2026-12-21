@@ -1,7 +1,7 @@
 import { expect, type APIRequestContext, type BrowserContext } from "@playwright/test";
 
 const GRAPHQL = "/graphql";
-const SESSION_COOKIE = "origen_session";
+const SESSION_COOKIE = "sid";
 
 interface GqlBody<T> {
   data?: T;

@@ -300,12 +300,14 @@ export async function listarConFiltros(
   }
 
   const where =
-    condiciones.length > 0 ? `WHERE ${condiciones.join(" AND ")}` : "";
+    condiciones.length > 0 ? "WHERE " + condiciones.join(" AND ") : "";
 
-  const { rows } = await db.query<Pedido>(
-    `SELECT * FROM pedidos ${where} ORDER BY creado_en DESC LIMIT 50`,
-    params,
-  );
+  const sql =
+    "SELECT * FROM pedidos " +
+    where +
+    " ORDER BY creado_en DESC LIMIT 50";
+
+  const { rows } = await db.query<Pedido>(sql, params);
 
   return rows;
 }

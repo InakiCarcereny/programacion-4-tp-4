@@ -4,11 +4,15 @@
 (function () {
   "use strict";
 
-  var API = "/api";
   var usuario = null;
-  var productosCache = {};
 
-  var ESTADOS_PEDIDO = ["abierto", "preparando", "listo", "entregado"];
+  var ESTADOS_PEDIDO = [
+    "PENDING",
+    "IN_PREPARATION",
+    "READY",
+    "DELIVERED",
+    "CANCELLED",
+  ];
   var ROLES = ["CUSTOMER", "WAITER", "BARISTA", "ADMIN"];
   var ETIQUETAS_ROL = {
     CUSTOMER: "cliente",
@@ -16,9 +20,20 @@
     BARISTA: "barista",
     ADMIN: "admin",
   };
+  var ETIQUETAS_ESTADO = {
+    PENDING: "Pendiente",
+    IN_PREPARATION: "En preparación",
+    READY: "Listo",
+    DELIVERED: "Entregado",
+    CANCELLED: "Cancelado",
+  };
 
   function etiquetaRol(rol) {
     return ETIQUETAS_ROL[rol] || texto(rol);
+  }
+
+  function etiquetaEstado(estado) {
+    return ETIQUETAS_ESTADO[estado] || texto(estado);
   }
 
   function $(sel) {
@@ -69,43 +84,6 @@
     });
   }
 
-  function api(url, opciones) {
-    return fetch(API + url, opciones).then(function (res) {
-      return res
-        .json()
-        .catch(function () {
-          return {};
-        })
-        .then(function (data) {
-          return { ok: res.ok, status: res.status, data: data };
-        });
-    });
-  }
-
-  function postJSON(url, cuerpo) {
-    return api(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cuerpo || {}),
-    });
-  }
-
-  function putJSON(url, cuerpo) {
-    return api(url, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cuerpo || {}),
-    });
-  }
-
-  function patchJSON(url, cuerpo) {
-    return api(url, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cuerpo || {}),
-    });
-  }
-
   function feedback(el, mensaje, ok) {
     el.className = "form-feedback " + (ok ? "is-ok" : "is-error");
     el.textContent = mensaje;
@@ -134,7 +112,6 @@
         mostrarPanel();
       })
       .catch(function (error) {
-        // Se conserva lo que el usuario escribió: solo se muestra el mensaje.
         feedback(caja, error.message, false);
       });
   }
@@ -225,17 +202,17 @@
       "select",
       { class: "sel-estado", "data-pedido": texto(pedido.id) },
       ESTADOS_PEDIDO.map(function (e) {
-        var opt = crearEl("option", { value: e }, [e]);
-        if (e === pedido.estado) opt.selected = true;
+        var opt = crearEl("option", { value: e }, [etiquetaEstado(e)]);
+        if (e === pedido.status) opt.selected = true;
         return opt;
       }),
     );
   }
 
-  function llenarTablaPedidos(tabla, filas, conAcciones) {
+  function llenarTablaPedidos(tabla, pedidos, conAcciones) {
     vaciar(tabla);
 
-    if (!filas || filas.length === 0) {
+    if (!pedidos || pedidos.length === 0) {
       tabla.appendChild(crearEl("p", { class: "empty" }, ["No hay pedidos."]));
       return;
     }
@@ -243,7 +220,6 @@
     var columnas = [
       { texto: "#" },
       { texto: "Mesa" },
-      { texto: "Cliente" },
       { texto: "Estado" },
       { texto: "Total", class: "num" },
       { texto: "Fecha" },
@@ -265,18 +241,19 @@
     var tbody = crearEl(
       "tbody",
       {},
-      filas.map(function (p) {
+      pedidos.map(function (p) {
         var celdas = [
           crearEl("td", {}, [texto(p.id)]),
-          crearEl("td", {}, [texto(p.mesa)]),
-          crearEl("td", {}, [texto(p.cliente)]),
           crearEl("td", {}, [
-            crearEl("span", { class: "badge badge-" + texto(p.estado) }, [
-              texto(p.estado),
+            texto(p.table ? p.table.number : "—"),
+          ]),
+          crearEl("td", {}, [
+            crearEl("span", { class: "badge badge-" + texto(p.status) }, [
+              etiquetaEstado(p.status),
             ]),
           ]),
           crearEl("td", { class: "num" }, [money(p.total)]),
-          crearEl("td", {}, [new Date(p.creado_en).toLocaleString("es-AR")]),
+          crearEl("td", {}, [new Date(p.createdAt).toLocaleString("es-AR")]),
         ];
         if (conAcciones) {
           celdas.push(crearEl("td", {}, [crearSelectEstado(p)]));
@@ -290,128 +267,81 @@
   }
 
   function cargarPedidos() {
-    api("/pedidos").then(function (resp) {
-      var pedidos = resp.data.pedidos || [];
-      llenarTablaPedidos($("#tabla-pedidos"), pedidos, true);
-      llenarTablaPedidos($("#tabla-ultimos"), pedidos.slice(0, 5), false);
-    });
+    consultar(OperacionesAdmin.pedidos, {})
+      .then(function (datos) {
+        var pedidos = datos.orders || [];
+        llenarTablaPedidos($("#tabla-pedidos"), pedidos, true);
+        llenarTablaPedidos($("#tabla-ultimos"), pedidos.slice(0, 5), false);
+      })
+      .catch(function (error) {
+        feedback($("#panel-feedback"), error.message, false);
+      });
   }
 
   function cambiarEstado(evento) {
     var select = evento.target.closest(".sel-estado");
     if (!select) return;
     var id = select.getAttribute("data-pedido");
-    patchJSON("/pedidos/" + id + "/estado", { estado: select.value }).then(
-      function (resp) {
-        if (!resp.ok) {
-          alert(
-            "No se pudo cambiar el estado: " + (resp.data.error || "error"),
-          );
-        }
+
+    consultar(OperacionesAdmin.cambiarEstadoPedido, {
+      id: id,
+      status: select.value,
+    }).then(
+      function () {
+        cargarPedidos();
+      },
+      function (error) {
+        feedback($("#panel-feedback"), error.message, false);
         cargarPedidos();
       },
     );
   }
 
   /* ------------------------------------------------------------- productos */
-  function llenarTablaProductos(tabla, productos) {
-    vaciar(tabla);
-    productosCache = {};
+  function cargarProductos() {
+    consultar(OperacionesAdmin.productos, {})
+      .then(function (datos) {
+        var productos = datos.products || [];
+        var tabla = $("#tabla-productos");
+        vaciar(tabla);
 
-    var thead = crearEl("thead", {}, [
-      crearEl("tr", {}, [
-        crearEl("th", {}, ["#"]),
-        crearEl("th", {}, ["Nombre"]),
-        crearEl("th", {}, ["Tipo"]),
-        crearEl("th", {}, ["Origen"]),
-        crearEl("th", { class: "num" }, ["Precio"]),
-        crearEl("th", {}, ["Acciones"]),
-      ]),
-    ]);
+        if (productos.length === 0) {
+          tabla.appendChild(
+            crearEl("p", { class: "empty" }, ["No hay productos."]),
+          );
+          return;
+        }
 
-    var tbody = crearEl(
-      "tbody",
-      {},
-      productos.map(function (p) {
-        productosCache[p.id] = p;
-        return crearEl("tr", {}, [
-          crearEl("td", {}, [texto(p.id)]),
-          crearEl("td", {}, [texto(p.nombre)]),
-          crearEl("td", {}, [texto(p.tipo)]),
-          crearEl("td", {}, [texto(p.variedad || "—")]),
-          crearEl("td", { class: "num" }, [money(p.precio)]),
-          crearEl("td", {}, [
-            crearEl(
-              "button",
-              { class: "link-danger", "data-borrar": texto(p.id) },
-              ["Borrar"],
-            ),
+        var thead = crearEl("thead", {}, [
+          crearEl("tr", {}, [
+            crearEl("th", {}, ["#"]),
+            crearEl("th", {}, ["Nombre"]),
+            crearEl("th", {}, ["Tipo"]),
+            crearEl("th", {}, ["Origen"]),
+            crearEl("th", { class: "num" }, ["Precio"]),
           ]),
         ]);
-      }),
-    );
 
-    tabla.appendChild(thead);
-    tabla.appendChild(tbody);
-  }
-
-  function cargarProductos() {
-    api("/productos").then(function (resp) {
-      llenarTablaProductos($("#tabla-productos"), resp.data.productos || []);
-    });
-  }
-
-  function guardarProducto(evento) {
-    evento.preventDefault();
-    var caja = $("#producto-feedback");
-    var id = $("#producto-id").value;
-
-    var cuerpo = {
-      nombre: $("#p-nombre").value,
-      tipo: $("#p-tipo").value,
-      variedad: $("#p-variedad").value || null,
-      tamano: $("#p-tamano").value || null,
-      gramos: $("#p-gramos").value ? Number($("#p-gramos").value) : null,
-      precio_base: Number($("#p-precio-base").value || 0),
-      precio_por_gramo: Number($("#p-precio-gramo").value || 0),
-      descripcion: $("#p-descripcion").value,
-    };
-
-    var peticion = id
-      ? putJSON("/admin/productos/" + id, cuerpo)
-      : postJSON("/admin/productos", cuerpo);
-
-    peticion.then(function (resp) {
-      if (!resp.ok) {
-        feedback(
-          caja,
-          "No se pudo guardar: " + (resp.data.error || "error desconocido"),
-          false,
+        var tbody = crearEl(
+          "tbody",
+          {},
+          productos.map(function (p) {
+            return crearEl("tr", {}, [
+              crearEl("td", {}, [texto(p.id)]),
+              crearEl("td", {}, [texto(p.name)]),
+              crearEl("td", {}, [texto(p.type)]),
+              crearEl("td", {}, [texto(p.variety ? p.variety.name : "—")]),
+              crearEl("td", { class: "num" }, [money(p.price)]),
+            ]);
+          }),
         );
-        return;
-      }
-      feedback(caja, "Producto guardado correctamente.", true);
-      $("#form-producto").reset();
-      $("#producto-id").value = "";
-      cargarProductos();
-    });
-  }
 
-  function borrarProducto(evento) {
-    var btn = evento.target.closest("[data-borrar]");
-    if (!btn) return;
-    var id = btn.getAttribute("data-borrar");
-    if (!confirm("¿Borrar el producto #" + id + "?")) return;
-
-    api("/admin/productos/" + id, { method: "DELETE" }).then(function (resp) {
-      if (!resp.ok) alert("No se pudo borrar: " + (resp.data.error || "error"));
-      cargarProductos();
-    });
-  }
-
-  function limpiarFormularioProducto() {
-    $("#form-producto").reset();
-    $("#producto-id").value = "";
+        tabla.appendChild(thead);
+        tabla.appendChild(tbody);
+      })
+      .catch(function (error) {
+        feedback($("#panel-feedback"), error.message, false);
+      });
   }
 
   /* ---------------------------------------------------------------- upload */
@@ -429,20 +359,33 @@
 
     lector.onload = function () {
       var base64 = String(lector.result).split(",")[1] || "";
-      postJSON("/admin/subir-archivo", {
-        nombre: archivo.name,
-        contenidoBase64: base64,
-      }).then(function (resp) {
-        if (!resp.ok) {
-          feedback(
-            caja,
-            "No se pudo subir: " + (resp.data.error || "error desconocido"),
-            false,
-          );
-          return;
-        }
-        feedback(caja, "Archivo subido a " + resp.data.url, true);
-      });
+      fetch("/api/admin/imagenes", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nombre: archivo.name, contenidoBase64: base64 }),
+      })
+        .then(function (res) {
+          return res
+            .json()
+            .catch(function () {
+              return {};
+            })
+            .then(function (data) {
+              return { ok: res.ok, data: data };
+            });
+        })
+        .then(function (resp) {
+          if (!resp.ok) {
+            feedback(
+              caja,
+              "No se pudo subir: " + (resp.data.error || "error desconocido"),
+              false,
+            );
+            return;
+          }
+          feedback(caja, "Archivo subido a " + resp.data.url, true);
+        });
     };
 
     lector.readAsDataURL(archivo);
@@ -512,7 +455,6 @@
         );
       })
       .catch(function (error) {
-        // La tabla anterior se conserva: solo se informa el error.
         feedback(caja, error.message, false);
       });
   }
@@ -572,7 +514,6 @@
         tabla.appendChild(tbody);
       })
       .catch(function (error) {
-        // Se conserva la lista que ya estaba en pantalla.
         feedback(caja, error.message, false);
       });
   }
@@ -605,26 +546,6 @@
       });
   }
 
-
-  function cambiarPassword(evento) {
-    evento.preventDefault();
-    var caja = $("#password-feedback");
-    postJSON("/admin/cambiar-contrasena", {
-      nueva: $("#nueva-password").value,
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback(
-          caja,
-          "No se pudo cambiar: " + (resp.data.error || "error desconocido"),
-          false,
-        );
-        return;
-      }
-      feedback(caja, "Contraseña actualizada.", true);
-      $("#nueva-password").value = "";
-    });
-  }
-
   /* ----------------------------------------------------------- herramientas */
   function probarConexion(evento) {
     evento.preventDefault();
@@ -642,14 +563,6 @@
       .catch(function (error) {
         salida.textContent = "Error: " + error.message;
       });
-  }
-
-  function verDiagnostico() {
-    var salida = $("#salida-diagnostico");
-    salida.textContent = "Cargando…";
-    api("/_diagnostico").then(function (resp) {
-      salida.textContent = JSON.stringify(resp.data, null, 2);
-    });
   }
 
   /* ------------------------------------------------------------------ tabs */
@@ -679,18 +592,10 @@
     $("#btn-refrescar").addEventListener("click", cargarTodo);
     $("#tabs").addEventListener("click", activarTab);
     $("#tabla-pedidos").addEventListener("change", cambiarEstado);
-    $("#tabla-productos").addEventListener("click", borrarProducto);
-    $("#form-producto").addEventListener("submit", guardarProducto);
-    $("#btn-limpiar-producto").addEventListener(
-      "click",
-      limpiarFormularioProducto,
-    );
     $("#form-upload").addEventListener("submit", subirArchivo);
-    $("#form-password").addEventListener("submit", cambiarPassword);
     $("#btn-reporte-variedad").addEventListener("click", consultarVentas);
     $("#tabla-usuarios").addEventListener("change", cambiarRol);
     $("#form-conexion").addEventListener("submit", probarConexion);
-    $("#btn-diagnostico").addEventListener("click", verDiagnostico);
 
     consultar(OperacionesAuth.usuarioActual)
       .then(function (datos) {

@@ -6,7 +6,6 @@ import { requireRole } from "../authorization";
 import {
   badUserInput,
   internalError,
-  notFound,
   toGraphQLError,
 } from "../errors";
 import type { Order, Resolvers, Table } from "../generated";
@@ -39,22 +38,9 @@ const ESTADO_GRAPHQL_A_DB_FILTRO: Record<OrderStatus, string[]> = {
   [OrderStatus.Cancelled]: ["cancelado"],
 };
 
-const ESTADO_GRAPHQL_A_DB: Record<OrderStatus, string> = {
-  [OrderStatus.Pending]: "pendiente",
-  [OrderStatus.InPreparation]: "en_preparacion",
-  [OrderStatus.Ready]: "listo",
-  [OrderStatus.Delivered]: "entregado",
-  [OrderStatus.Cancelled]: "cancelado",
-};
-
 const filtroOrdersEsquema = z.object({
   tableId: z.coerce.number().int().positive().nullish(),
   status: z.nativeEnum(OrderStatus).nullish(),
-});
-
-const cambiarEstadoEsquema = z.object({
-  id: idPositivo,
-  status: z.nativeEnum(OrderStatus),
 });
 
 const itemPedidoEsquema = z.object({
@@ -133,22 +119,6 @@ export const orderResolvers: Pick<
             cantidad: item.quantity,
           })),
         });
-        return mapearPedidoBase(pedido);
-      } catch (error) {
-        throw toGraphQLError(error);
-      }
-    },
-    changeOrderStatus: async (_parent, args, context) => {
-      const input = validar(cambiarEstadoEsquema, args);
-      requireRole(context, "barista", "mozo", "admin");
-      try {
-        const pedido = await pedidosService.cambiarEstado(
-          input.id,
-          ESTADO_GRAPHQL_A_DB[input.status],
-        );
-        if (!pedido) {
-          throw notFound("El pedido no existe.");
-        }
         return mapearPedidoBase(pedido);
       } catch (error) {
         throw toGraphQLError(error);

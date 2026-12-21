@@ -20,19 +20,23 @@ corrigió, qué test la cubre y qué cambiaríamos en un proyecto real.
 - **Qué es:** cien `login` con alias (`a1: login(...)`, `a2: login(...)`) en
   una sola petición esquivan un rate limit contado por petición HTTP.
 - **Cómo se observó:** una petición con muchos aliases cuenta como un solo
-  intento para el limitador del TP4.
+  intento para un limitador a nivel de ruta.
 - **Corrección:** `aliasLimitRule` — máximo 10 aliases por operación
-  (`src/graphql/security.ts`). El rate limit de login contado **por intento**
-  está asignado a la spec de sesión (en curso).
-- **Test:** `rejects operations with too many aliases`.
-- **En un proyecto real:** el limitador debe contar operaciones, no requests.
+  (`src/graphql/security.ts`) y **rate limit por intento de login**, no por
+  petición HTTP: el resolver cuenta cada intento fallido a través del
+  middleware `limite-login` (5 intentos, ventana de 15 minutos), así que
+  los `login` con alias dentro de una misma operación también se descuentan.
+- **Test:** `rejects operations with too many aliases` +
+  `tests/graphql-rate-limit.test.ts` + `tests/unit/limite-login.test.ts`.
+- **En un proyecto real:** el limitador debe contar operaciones, no requests,
+  y convivir con un WAF a nivel de edge.
 
 ## Falla 27 — Consultas profundas
 
 - **Qué es:** `pedido { mesa { pedidos { mesa { pedidos … } } } }` anida
   relaciones hasta agotar la base.
 - **Cómo se observó:** una query con 7 niveles de anidamiento pasaba la
-  validación sin_costo.
+  validación sin costo.
 - **Corrección:** `depthLimit(6)` en las `validationRules` de Apollo.
 - **Test:** `rejects operations that are too deep`.
 - **En un proyecto real:** el límite se calibra por operación (queries públicas
@@ -45,11 +49,13 @@ corrigió, qué test la cubre y qué cambiaríamos en un proyecto real.
 - **Cómo se observó:** una operación con 11 consultas a `products` en
   aliases pasaba sin límite de costo.
 - **Corrección:** `complexityLimitRule` — tope 100 por operación, los campos
-  de listas (`products`, `orders`, `originReport`, `users`) pesan ×10. Además,
-  toda lista aplica `LIMIT 50` en SQL (decisión de `docs/graphql-CONTRATOS.md`,
-  se aplica en los resolvers de listas — en curso).
-- **Test:** `rejects operations that are too complex` (y el test de tope por
-  lista llegará con cada resolver).
+  de listas (`products`, `orders`, `originReport`, `users`) pesan ×10 — y
+  **todas las listas aplican `LIMIT 50` en SQL**: `listarConFiltros`
+  (`src/services/pedidos.service.ts`), `catalogo.listar` y
+  `comentarios.listar` (con tope acotado).
+- **Test:** `rejects operations that are too complex` y
+  `rejects operations with too many fields` (`tests/graphql-security.test.ts`);
+  los topes por lista se prueban en los tests de cada resolver.
 - **En un proyecto real:** costo calculado del AST completo (no solo campos),
   con paginación por cursor y caché.
 
@@ -69,12 +75,14 @@ corrigió, qué test la cubre y qué cambiaríamos en un proyecto real.
 - **Qué es:** una query pública llega a datos privados a través de una
   relación: `pedido { mesa { pedidos } }` — el pedido es público, pero la
   relación expone los pedidos de otras mesas.
-- **Cómo se observó:** `pedido(id)` no exige sesión, y la relación `mesa ->
-  pedidos` heredaba esa publicidad.
-- **Corrección (en curso):** `requireRole(context, "barista", "mozo", "admin")`
-  en el resolver del campo `Table.orders` y en la query `orders(...)`. Decisión
-  tomada y documentada en `docs/graphql-CONTRATOS.md`; spec asignada (Persona 4).
-- **Test:** llegará con el resolver (`graphql-bar-permissions`).
+- **Cómo se observó:** `pedido(id)` no exige sesión y la relación
+  `mesa -> pedidos` heredaba esa publicidad.
+- **Corrección:** `requireRole(context, "barista", "mozo", "admin")` en el
+  resolver del campo `Table.orders` y en la query `orders(...)`
+  (`src/graphql/resolvers/bar.ts` y `order.ts`): una query pública ya no
+  llega a los pedidos de otras mesas a través de la relación.
+- **Test:** `tests/graphql-bar-permissions.test.ts` (con sus casos de
+  `FORBIDDEN` y `UNAUTHENTICATED` en `tests/graphql-bar.test.ts`).
 - **En un proyecto real:** autorización por campo desde el diseño del esquema,
   o directivas `@auth(rol:)` verificadas en servidor.
 
