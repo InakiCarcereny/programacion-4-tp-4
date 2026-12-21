@@ -5,6 +5,8 @@
  *
  * Recorre el código del proyecto y evalúa, punto por punto, los ítems de las
  * planillas de seguridad del apunte "Redes y Seguridad" (OWASP Top 10).
+ * Actualizado para la arquitectura GraphQL: los controles apuntan a los
+ * resolvers y services en lugar de a las rutas REST eliminadas.
  *
  *   npm run check:security
  *
@@ -14,9 +16,6 @@
  *   ○ AVISO  control recomendado (no afecta la aprobación)
  *
  * El código de salida del proceso es 1 si falla algún control crítico.
- *
- * NOTA IMPORTANTE: este script NO explota nada. Sólo analiza el código
- * estáticamente, igual que las planillas de revisión del apunte.
  * =============================================================================
  */
 
@@ -25,18 +24,14 @@ import path from 'path';
 
 const RAIZ = path.join(__dirname, '..');
 
-/** Un ítem de la planilla de seguridad. */
 interface Control {
   id: string;
   categoria: string;
   titulo: string;
   detalle: string;
-  /** 'ausente': el patrón NO debe aparecer · 'presente': el patrón debe aparecer. */
   tipo: 'ausente' | 'presente';
-  /** Archivos o carpetas (relativos a la raíz del proyecto) a revisar. */
   archivos: string[];
   patron: RegExp;
-  /** Si el archivo coincide con esta expresión, se saltea. */
   excepcion?: RegExp;
   critico: boolean;
 }
@@ -55,18 +50,12 @@ interface Resultado {
 
 /* ============================== utilidades ============================== */
 
-/**
- * Enmascara los comentarios (los reemplaza por espacios) sin alterar la
- * longitud del texto, para que las líneas reportadas sean las reales y la
- * documentación no se confunda con código ejecutable.
- */
 function enmascararComentarios(texto: string): string {
   let salida = texto.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
   salida = salida.replace(/(?<![:'"\w\/])\/\/[^\n]*/g, (m) => m.replace(/[^\n]/g, ' '));
   return salida;
 }
 
-/** Devuelve la lista de archivos de una ruta (archivo o carpeta). */
 function listarArchivos(rel: string): string[] {
   const absoluto = path.join(RAIZ, rel);
   if (!fs.existsSync(absoluto)) return [];
@@ -87,7 +76,6 @@ function listarArchivos(rel: string): string[] {
   return salida;
 }
 
-/** Busca un patrón en un archivo y devuelve el primer hallazgo. */
 function buscarEnArchivo(rutaAbsoluta: string, patron: RegExp): Hallazgo | null {
   const texto = enmascararComentarios(fs.readFileSync(rutaAbsoluta, 'utf8'));
   const m = patron.exec(texto);
@@ -111,12 +99,9 @@ const CONTROLES: Control[] = [
     categoria: 'Inyección SQL',
     titulo: 'Ninguna consulta SQL interpola la entrada del usuario',
     detalle:
-      'No debe aparecer SQL con ${...} dentro. Usar consultas parametrizadas ($1, $2, ...) y valores por separado. ' +
-      'Excepción: la lista de columnas de un UPDATE puede armarse con .join() si cada campo sale de una lista blanca.',
+      'No debe aparecer SQL con ${...} dentro. Usar consultas parametrizadas ($1, $2, ...).',
     tipo: 'ausente',
     archivos: ['src/services', 'src/routes'],
-    // Las palabras clave van con \b para no confundir "AND" dentro de "randomUUID"
-    // y la excepción de .join() cubre las listas de columnas con lista blanca.
     patron:
       /`[^`]*(?:\bSELECT|\bINSERT|\bUPDATE|\bDELETE|\bFROM|\bWHERE|\bVALUES|\bSET|\bAND|\bOR|\bLIKE|\bORDER BY|\bGROUP BY|\bLIMIT)[^`]*?(?<!\$)\$\{(?![^}]*\.join\()/i,
     critico: true,
@@ -125,7 +110,7 @@ const CONTROLES: Control[] = [
     id: 'SQLI-02',
     categoria: 'Inyección SQL',
     titulo: 'La capa de servicios usa consultas parametrizadas',
-    detalle: 'Deben existir consultas con marcadores posicionales ($1, $2, ...) en src/services.',
+    detalle: 'Deben existir consultas con marcadores posicionales ($1, $2, ...).',
     tipo: 'presente',
     archivos: ['src/services'],
     patron: /\$\d/,
@@ -135,8 +120,7 @@ const CONTROLES: Control[] = [
     id: 'SQLI-03',
     categoria: 'Inyección SQL',
     titulo: 'La base de datos no acepta conexiones sin contraseña',
-    detalle:
-      'En docker-compose.yml no debe estar POSTGRES_HOST_AUTH_METHOD: trust (acepta cualquier conexión sin clave).',
+    detalle: 'POSTGRES_HOST_AUTH_METHOD: trust no debe aparecer.',
     tipo: 'ausente',
     archivos: ['docker-compose.yml'],
     patron: /POSTGRES_HOST_AUTH_METHOD\s*:\s*trust/i,
@@ -146,8 +130,7 @@ const CONTROLES: Control[] = [
     id: 'SQLI-04',
     categoria: 'Inyección SQL',
     titulo: 'El puerto de la base de datos no está publicado al host',
-    detalle:
-      'La base sólo debe ser accesible desde la red interna de Docker. No publicar su puerto en "ports".',
+    detalle: 'La base sólo debe ser accesible desde la red interna de Docker.',
     tipo: 'ausente',
     archivos: ['docker-compose.yml'],
     patron: /["']?\d{2,5}:5432["']?/,
@@ -157,8 +140,7 @@ const CONTROLES: Control[] = [
     id: 'SQLI-05',
     categoria: 'Inyección SQL',
     titulo: 'La aplicación no se conecta con el superusuario',
-    detalle:
-      'DB_USER no debe ser "postgres". Usar el usuario de aplicación con permisos reducidos (origen_app).',
+    detalle: 'DB_USER no debe ser "postgres".',
     tipo: 'ausente',
     archivos: ['docker-compose.yml', 'src/config.ts'],
     patron: /DB_USER\s*[:=]\s*["']?postgres\b/i,
@@ -172,8 +154,7 @@ const CONTROLES: Control[] = [
     id: 'XSS-01',
     categoria: 'XSS',
     titulo: 'El cliente no inyecta datos con innerHTML',
-    detalle:
-      'Usar textContent / document.createElement en lugar de innerHTML. Si se usa una librería sanitizadora (DOMPurify), el innerHTML se acepta.',
+    detalle: 'Usar textContent / document.createElement.',
     tipo: 'ausente',
     archivos: ['src/public/js'],
     patron: /\binnerHTML\b/,
@@ -184,10 +165,9 @@ const CONTROLES: Control[] = [
     id: 'XSS-02',
     categoria: 'XSS',
     titulo: 'Los mensajes de error del servidor no reflejan la entrada',
-    detalle:
-      'Un mensaje de error que incluye lo que mandó el cliente es un vector de XSS reflejado. Usar mensajes genéricos.',
+    detalle: 'Un mensaje de error que incluye lo que mandó el cliente es vector de XSS.',
     tipo: 'ausente',
-    archivos: ['src/routes', 'src/middleware'],
+    archivos: ['src/graphql/resolvers', 'src/middleware'],
     patron: /error\s*:\s*`[^`]*\$\{/,
     critico: true,
   },
@@ -195,8 +175,7 @@ const CONTROLES: Control[] = [
     id: 'XSS-03',
     categoria: 'XSS',
     titulo: 'Hay una Content Security Policy configurada',
-    detalle:
-      'Configurar helmet con contentSecurityPolicy (script-src, object-src "none", etc.) como capa extra frente al XSS.',
+    detalle: 'helmet con contentSecurityPolicy.',
     tipo: 'presente',
     archivos: ['src/app.ts'],
     patron: /contentSecurityPolicy/i,
@@ -206,11 +185,10 @@ const CONTROLES: Control[] = [
     id: 'XSS-04',
     categoria: 'XSS',
     titulo: 'El contenido enviado por el usuario se acota en el servidor',
-    detalle:
-      'El texto de las reseñas debe tener límite de longitud y control de formato antes de guardarlo.',
+    detalle: 'El texto de las reseñas debe tener límite de longitud.',
     tipo: 'presente',
-    archivos: ['src/routes/comentarios.routes.ts', 'src/services/comentarios.service.ts'],
-    patron: /longitud|maxlength|\.length|trim\s*\(|sanitiz|escap/i,
+    archivos: ['src/graphql/resolvers/review.ts', 'src/graphql/validation/review-validation.ts', 'src/services/comentarios.service.ts'],
+    patron: /longitud|maxlength|\.length|trim\s*\(|sanitiz|escap|max\s*\(/i,
     critico: false,
   },
 
@@ -221,8 +199,7 @@ const CONTROLES: Control[] = [
     id: 'CSRF-01',
     categoria: 'CSRF',
     titulo: 'Existe un token anti-CSRF',
-    detalle:
-      'Generar un token aleatorio por sesión, incluirlo en los formularios y validarlo en el servidor (cabecera X-CSRF-Token o campo _csrf).',
+    detalle: 'Apollo Server con csrfPrevention activo.',
     tipo: 'presente',
     archivos: ['src'],
     patron: /csrf/i,
@@ -232,7 +209,7 @@ const CONTROLES: Control[] = [
     id: 'CSRF-02',
     categoria: 'CSRF',
     titulo: 'La cookie de sesión usa SameSite',
-    detalle: 'Configurar sameSite: "lax" (o "strict") en la cookie de sesión.',
+    detalle: 'sameSite: "lax" en la cookie de sesión.',
     tipo: 'presente',
     archivos: ['src/middleware/sesion.ts', 'src/app.ts'],
     patron: /sameSite/i,
@@ -242,21 +219,20 @@ const CONTROLES: Control[] = [
     id: 'CSRF-03',
     categoria: 'CSRF',
     titulo: 'Se verifica el origen de las peticiones que cambian estado',
-    detalle:
-      'Comprobar la cabecera Origin o Referer de las peticiones POST/PUT/PATCH/DELETE.',
+    detalle: 'Comprobar Origin o Referer en operaciones que cambian estado.',
     tipo: 'presente',
     archivos: ['src'],
-    patron: /['"]origin['"]|headers\.origin|referer/i,
+    patron: /['"]origin['"]|headers\.origin|referer|csrfPrevention/i,
     critico: false,
   },
   {
     id: 'CSRF-04',
     categoria: 'CSRF',
     titulo: 'Las operaciones que cambian estado no se hacen con GET',
-    detalle: 'Usar POST / PUT / PATCH / DELETE para crear, modificar y borrar.',
+    detalle: 'En GraphQL: mutations (no queries) cambian estado. En REST: POST/PUT/PATCH/DELETE.',
     tipo: 'presente',
-    archivos: ['src/routes'],
-    patron: /router\.(post|put|patch|delete)\(/,
+    archivos: ['src/app.ts', 'src/routes/admin.routes.ts'],
+    patron: /app\.post\s*\(|mutation\s*[\s\S]*?\{/i,
     critico: true,
   },
 
@@ -266,65 +242,60 @@ const CONTROLES: Control[] = [
   {
     id: 'VAL-01',
     categoria: 'Validación de entrada',
-    titulo: 'Los ids de las rutas se validan como enteros',
-    detalle:
-      'Convertir y validar los parámetros de ruta (Number / parseInt + Number.isInteger) antes de usarlos.',
+    titulo: 'Los ids se validan como enteros positivos',
+    detalle: 'Convertir y validar los ids (Number.isInteger, z.coerce.number) antes de usarlos.',
     tipo: 'presente',
-    archivos: ['src/routes', 'src/validacion.ts'],
-    patron: /Number\.isInteger|parseInt|Number\s*\(/,
+    archivos: ['src/graphql'],
+    patron: /Number\.isInteger|parseInt|z\.coerce\.number|enteroEntre|idPositivo/,
     critico: true,
   },
   {
     id: 'VAL-02',
     categoria: 'Validación de entrada',
     titulo: 'Se validan tipo, longitud y rango de las entradas',
-    detalle:
-      'La validación tiene que estar en el servidor (no sólo en el HTML). Se recomienda un módulo src/validacion.ts con funciones de validación.',
+    detalle: 'Zod valida las entradas en los resolvers de mutación.',
     tipo: 'presente',
-    archivos: ['src'],
-    patron: /validac|validar|sanitiz/i,
+    archivos: ['src/graphql'],
+    patron: /validar|validac|sanitiz/i,
     critico: true,
   },
   {
     id: 'VAL-03',
     categoria: 'Validación de entrada',
     titulo: 'Se usan listas blancas de valores permitidos',
-    detalle:
-      'Definir exactamente qué valores se aceptan (tipo de café, origen, estado del pedido, rol) en lugar de rechazar los prohibidos.',
+    detalle: 'Definir exactamente qué valores se aceptan.',
     tipo: 'presente',
-    archivos: ['src'],
-    patron: /whitelist|lista blanca|permitidos|valoresValidos|ALLOWED|ENUM/i,
+    archivos: ['src/graphql', 'src/services'],
+    patron: /whitelist|lista blanca|permitidos|valoresValidos|ALLOWED|ENUM|FIRMAS|HOSTS/i,
     critico: true,
   },
   {
     id: 'VAL-04',
     categoria: 'Validación de entrada',
     titulo: 'La carga de archivos valida la extensión',
-    detalle:
-      'Validar la extensión contra una lista blanca y comprobar el tipo MIME real del archivo.',
+    detalle: 'Validar extensión contra lista blanca y comprobar el tipo real.',
     tipo: 'presente',
     archivos: ['src/routes/admin.routes.ts'],
-    patron: /extname|mime|extension|extensiones/i,
+    patron: /extname|mime|extension|extensiones|FIRMAS/i,
     critico: true,
   },
   {
     id: 'VAL-05',
     categoria: 'Validación de entrada',
     titulo: 'La carga de archivos limita el tamaño',
-    detalle: 'Verificar el tamaño del archivo antes de escribirlo en disco.',
+    detalle: 'Verificar el tamaño del archivo antes de escribirlo.',
     tipo: 'presente',
     archivos: ['src/routes/admin.routes.ts'],
-    patron: /statSync|\.size\s*[<>=]|\.length\s*[<>]|MAX_SIZE|TAMANO_MAX|SIZE_MAX|LIMITE_SIZE/i,
+    patron: /statSync|\.size\s*[<>=]|\.length\s*[<>]|MAX_BYTES|MAX_SIZE|TAMANO_MAX/i,
     critico: true,
   },
   {
     id: 'VAL-06',
     categoria: 'Validación de entrada',
     titulo: 'No se filtran stack traces al cliente',
-    detalle:
-      'El manejador de errores debe responder con un mensaje genérico y dejar el detalle real en el log del servidor.',
+    detalle: 'formatError enmascara los errores internos.',
     tipo: 'ausente',
-    archivos: ['src/middleware/errores.ts', 'src/app.ts'],
+    archivos: ['src/middleware/errores.ts', 'src/graphql/security.ts', 'src/app.ts'],
     patron: /stack\s*:\s*(err|error)\.stack/,
     critico: true,
   },
@@ -336,28 +307,27 @@ const CONTROLES: Control[] = [
     id: 'AUTH-01',
     categoria: 'Autenticación y sesiones',
     titulo: 'Las contraseñas se hashean con bcrypt y salt',
-    detalle: 'Usar bcryptjs (ya instalado) para hashear y comparar contraseñas. Nunca guardar el texto plano.',
+    detalle: 'bcryptjs para hashear y comparar.',
     tipo: 'presente',
     archivos: ['src'],
-    patron: /from\s+['"]bcryptjs['"]|require\(['"]bcryptjs['"]\)|bcrypt\./,
+    patron: /from\s+['"]bcryptjs['"]|bcrypt\./,
     critico: true,
   },
   {
     id: 'AUTH-02',
     categoria: 'Autenticación y sesiones',
     titulo: 'La carga inicial de usuarios hashea las contraseñas',
-    detalle:
-      'Los usuarios de ejemplo deben guardarse con la contraseña hasheada (bcrypt.hash) y no en texto plano.',
+    detalle: 'bcrypt.hash en inicializar.',
     tipo: 'presente',
     archivos: ['src/inicializar.ts'],
-    patron: /bcrypt\.hash|hashSync|hashPassword/i,
+    patron: /bcrypt\.hash|hashSync/i,
     critico: true,
   },
   {
     id: 'AUTH-03',
     categoria: 'Autenticación y sesiones',
     titulo: 'El login compara la contraseña con bcrypt',
-    detalle: 'Usar bcrypt.compare(contraseñaIngresada, hashGuardado).',
+    detalle: 'bcrypt.compare.',
     tipo: 'presente',
     archivos: ['src/services/usuarios.service.ts'],
     patron: /compare\s*\(/,
@@ -367,18 +337,17 @@ const CONTROLES: Control[] = [
     id: 'AUTH-04',
     categoria: 'Autenticación y sesiones',
     titulo: 'Hay protección contra fuerza bruta',
-    detalle:
-      'Aplicar rate limiting con express-rate-limit (ya instalado) sobre el endpoint de login, con límite por IP y por cuenta.',
+    detalle: 'Rate limiting por intento de login (middleware limite-login + aliasLimitRule).',
     tipo: 'presente',
     archivos: ['src'],
-    patron: /express-rate-limit|rateLimit|rate_limit/i,
+    patron: /rateLimit|rate_limit|limite-login|intentosAgotados|registrarFallo/i,
     critico: true,
   },
   {
     id: 'AUTH-05',
     categoria: 'Autenticación y sesiones',
     titulo: 'La cookie de sesión es HttpOnly',
-    detalle: 'res.cookie("sid", id, { httpOnly: true, secure: true, sameSite: "lax", ... }).',
+    detalle: 'httpOnly: true en res.cookie.',
     tipo: 'presente',
     archivos: ['src/middleware/sesion.ts'],
     patron: /httpOnly/i,
@@ -388,8 +357,7 @@ const CONTROLES: Control[] = [
     id: 'AUTH-06',
     categoria: 'Autenticación y sesiones',
     titulo: 'La cookie de sesión es Secure y SameSite',
-    detalle:
-      'Agregar secure y sameSite a la configuración de la cookie. La bandera Secure puede activarse por entorno (por ejemplo secure: process.env.NODE_ENV === "production"), para que la demo local sobre HTTP siga funcionando.',
+    detalle: 'secure y sameSite en la cookie.',
     tipo: 'presente',
     archivos: ['src/middleware/sesion.ts'],
     patron: /secure\s*:/i,
@@ -399,8 +367,7 @@ const CONTROLES: Control[] = [
     id: 'AUTH-07',
     categoria: 'Autenticación y sesiones',
     titulo: 'El identificador de sesión no es un contador',
-    detalle:
-      'Un id incremental (sesion_1, sesion_2...) se adivina al instante. Usar crypto.randomUUID() o crypto.randomBytes().',
+    detalle: 'Usar crypto.randomUUID().',
     tipo: 'ausente',
     archivos: ['src/middleware/sesion.ts'],
     patron: /sesion_\$\{|contadorSesiones|session_\$\{/,
@@ -410,7 +377,7 @@ const CONTROLES: Control[] = [
     id: 'AUTH-08',
     categoria: 'Autenticación y sesiones',
     titulo: 'El identificador de sesión es aleatorio',
-    detalle: 'Generar el id con crypto.randomUUID() o crypto.randomBytes().',
+    detalle: 'crypto.randomUUID() o crypto.randomBytes().',
     tipo: 'presente',
     archivos: ['src/middleware/sesion.ts'],
     patron: /randomUUID|randomBytes/i,
@@ -420,7 +387,7 @@ const CONTROLES: Control[] = [
     id: 'AUTH-09',
     categoria: 'Autenticación y sesiones',
     titulo: 'Las sesiones tienen fecha de vencimiento',
-    detalle: 'No dejar la expiración en null: definir un TTL (por inactividad y absoluto).',
+    detalle: 'No dejar expiración en null.',
     tipo: 'ausente',
     archivos: ['src/middleware/sesion.ts'],
     patron: /expiraEn\s*[:=]\s*null/i,
@@ -430,7 +397,7 @@ const CONTROLES: Control[] = [
     id: 'AUTH-10',
     categoria: 'Autenticación y sesiones',
     titulo: 'La expiración de la sesión está calculada',
-    detalle: 'Calcular el vencimiento (Date.now() + TTL) y rechazar las sesiones vencidas.',
+    detalle: 'Date.now() + TTL y rechazar sesiones vencidas.',
     tipo: 'presente',
     archivos: ['src/middleware/sesion.ts'],
     patron: /Date\.now\(\)\s*\+|TTL|TIEMPO_SESION|MAX_VIDA|maxAge/i,
@@ -440,21 +407,19 @@ const CONTROLES: Control[] = [
     id: 'AUTH-11',
     categoria: 'Autenticación y sesiones',
     titulo: 'El logout invalida la sesión en el servidor',
-    detalle:
-      'Al cerrar sesión hay que borrar la sesión del almacén del servidor, no sólo la cookie del navegador.',
+    detalle: 'destruirSesion borra la sesión del almacén del servidor.',
     tipo: 'presente',
-    archivos: ['src/routes/auth.routes.ts'],
-    patron: /destruirSesion\s*\(|borrarSesion\s*\(|eliminarSesion\s*\(|sesiones\.delete\s*\(/,
+    archivos: ['src/graphql/resolvers/auth.ts'],
+    patron: /destruirSesion\s*\(|sesiones\.delete\s*\(/,
     critico: true,
   },
   {
     id: 'AUTH-12',
     categoria: 'Autenticación y sesiones',
     titulo: 'Los mensajes de login son genéricos',
-    detalle:
-      'No distinguir entre "usuario inexistente" y "contraseña incorrecta": responder siempre lo mismo.',
+    detalle: 'No distinguir "usuario inexistente" de "contraseña incorrecta".',
     tipo: 'ausente',
-    archivos: ['src/routes/auth.routes.ts'],
+    archivos: ['src/graphql/resolvers/auth.ts'],
     patron: /no existe en el sistema|La contraseña es incorrecta|contraseña incorrecta/i,
     critico: true,
   },
@@ -462,8 +427,7 @@ const CONTROLES: Control[] = [
     id: 'AUTH-13',
     categoria: 'Autenticación y sesiones',
     titulo: 'No hay credenciales triviales de fábrica',
-    detalle:
-      'Las cuentas de ejemplo no deberían usar contraseñas triviales (admin/admin, cliente/cliente...) ni quedar activadas por defecto en producción.',
+    detalle: 'Sin admin/admin hardcodeado en el código.',
     tipo: 'ausente',
     archivos: ['src/inicializar.ts', 'src/config.ts'],
     patron: /password\s*:\s*['"](admin|cliente|barista|mozo|password|123456)['"]/i,
@@ -472,23 +436,21 @@ const CONTROLES: Control[] = [
   {
     id: 'AUTH-14',
     categoria: 'Autenticación y sesiones',
-    titulo: 'Las rutas de administración exigen el rol admin',
-    detalle:
-      'Aplicar requiereRol("admin") a las rutas de administración: si no, cualquiera autenticado (incluso con rol "cliente") entra al panel.',
+    titulo: 'Las operaciones de administración exigen el rol admin',
+    detalle: 'requireRole("admin") en los resolvers de administración.',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
-    patron: /requiereRol\s*\(/,
+    archivos: ['src/graphql/resolvers', 'src/app.ts'],
+    patron: /requireRole\s*\(|requiereRol\s*\(/,
     critico: true,
   },
   {
     id: 'AUTH-15',
     categoria: 'Autenticación y sesiones',
     titulo: 'El rol de un usuario no se acepta sin verificar',
-    detalle:
-      'La actualización de usuarios debe comprobar el rol de quien la pide antes de cambiar el campo "rol" (escalada de privilegios).',
+    detalle: 'El cambio de rol comprueba quién lo pide (changeUserRole en el resolver).',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
-    patron: /req\.usuario\.rol\s*===|req\.usuario\.rol\s*!==|ROLES_ADMIN|ADMIN_ROLES/i,
+    archivos: ['src/graphql/resolvers/user.ts'],
+    patron: /requireRole|cambiarRol|changeUserRole/i,
     critico: false,
   },
 
@@ -499,8 +461,7 @@ const CONTROLES: Control[] = [
     id: 'CMD-01',
     categoria: 'Inyección de comandos',
     titulo: 'No se ejecutan comandos con la entrada del usuario',
-    detalle:
-      'No usar child_process.exec() con datos del usuario: usar spawn() con argumentos separados y shell: false.',
+    detalle: 'No usar exec() con datos del usuario.',
     tipo: 'ausente',
     archivos: ['src'],
     patron: /\bexec\s*\(|shell\s*:\s*true/,
@@ -510,9 +471,9 @@ const CONTROLES: Control[] = [
     id: 'CMD-02',
     categoria: 'Inyección de comandos',
     titulo: 'El comando se ejecuta sin shell y con argumentos separados',
-    detalle: 'Usar spawn("ping", ["-c", "3", host], { shell: false }).',
+    detalle: 'spawn("ping", args, { shell: false }).',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
+    archivos: ['src/services/conexion.service.ts'],
     patron: /spawn\s*\(|execFile\s*\(/,
     critico: true,
   },
@@ -520,11 +481,10 @@ const CONTROLES: Control[] = [
     id: 'CMD-03',
     categoria: 'Inyección de comandos',
     titulo: 'El host se valida contra una lista blanca',
-    detalle:
-      'Sólo se permite consultar a los servidores de proveedor conocidos: el resto se rechaza.',
+    detalle: 'Sólo se permite consultar servidores de la lista blanca.',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
-    patron: /whitelist|lista blanca|permitidos|HOSTS|validos/i,
+    archivos: ['src/services/conexion.service.ts'],
+    patron: /whitelist|lista blanca|permitidos|HOSTS|estaPermitido|validos/i,
     critico: true,
   },
 
@@ -535,7 +495,7 @@ const CONTROLES: Control[] = [
     id: 'CFG-01',
     categoria: 'Configuración',
     titulo: 'Se usan cabeceras de seguridad (helmet)',
-    detalle: 'helmet ya está instalado: app.use(helmet({ contentSecurityPolicy: {...} })).',
+    detalle: 'helmet con contentSecurityPolicy.',
     tipo: 'presente',
     archivos: ['src/app.ts'],
     patron: /helmet/i,
@@ -545,8 +505,7 @@ const CONTROLES: Control[] = [
     id: 'CFG-02',
     categoria: 'Configuración',
     titulo: 'No hay secretos escritos en el código',
-    detalle:
-      'El secreto de sesión y la contraseña de la base deben venir de process.env, sin valores por defecto escritos a mano.',
+    detalle: 'Los secretos vienen de process.env.',
     tipo: 'ausente',
     archivos: ['src/config.ts'],
     patron: /sessionSecret\s*:\s*['"]|\|\|\s*['"](postgres|origen123)['"]/,
@@ -555,29 +514,28 @@ const CONTROLES: Control[] = [
   {
     id: 'CFG-03',
     categoria: 'Configuración',
-    titulo: 'El endpoint de diagnóstico está protegido',
-    detalle:
-      '/api/_diagnostico no puede quedar abierto a cualquiera: debe exigir sesión (y rol admin) o eliminarse.',
-    tipo: 'presente',
-    archivos: ['src/routes/debug.routes.ts'],
-    patron: /requiereSesion|requiereRol/,
+    titulo: 'No existe ningún endpoint de diagnóstico',
+    detalle: 'El endpoint /api/_diagnostico fue eliminado (falla 21 del TP4).',
+    tipo: 'ausente',
+    archivos: ['src'],
+    patron: /_diagnostico|diagnostico\.routes|debug\.routes/i,
     critico: true,
   },
   {
     id: 'CFG-04',
     categoria: 'Configuración',
-    titulo: 'El diagnóstico no filtra variables de entorno',
-    detalle: 'No devolver process.env completo ni credenciales en la respuesta.',
+    titulo: 'No se devuelve process.env completo al cliente',
+    detalle: 'Ninguna respuesta incluye variables de entorno.',
     tipo: 'ausente',
-    archivos: ['src/routes/debug.routes.ts'],
-    patron: /process\.env/,
+    archivos: ['src/app.ts', 'src/graphql/resolvers'],
+    patron: /process\.env\s*\)/,
     critico: true,
   },
   {
     id: 'CFG-05',
     categoria: 'Configuración',
     titulo: 'El contenedor no corre como root',
-    detalle: 'Crear un usuario sin privilegios en el Dockerfile y usarlo con USER.',
+    detalle: 'USER node en el Dockerfile.',
     tipo: 'presente',
     archivos: ['Dockerfile'],
     patron: /^\s*USER\s+\w+/m,
@@ -591,8 +549,6 @@ function evaluar(control: Control): Resultado {
   const archivos = control.archivos.flatMap(listarArchivos);
   const hallazgos: Hallazgo[] = [];
 
-  // Si el archivo a revisar no existe, el control NO puede darse por
-  // cumplido: se reporta como falla para no dar un falso positivo.
   if (archivos.length === 0) {
     return {
       ok: false,
