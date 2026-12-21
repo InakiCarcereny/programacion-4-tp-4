@@ -1,0 +1,10 @@
+.barra-main { padding-block: 1.5rem; }
+.barra-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+.barra-lista { display: grid; gap: 1rem; }
+.barra-pedido { padding: 1rem; }
+.barra-pedido-cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .5rem; }
+.barra-mesa { font-size: 1.25rem; font-weight: 700; }
+.barra-hora { opacity: .7; font-size: .9rem; }
+.barra-items { margin: 0 0 .75rem; padding-left: 1.2rem; }
+.barra-acciones { display: flex; flex-wrap: wrap; gap: .5rem; }
+.barra-contador { font-weight: 400; opacity: .7; }

@@ -84,3 +84,40 @@ export async function ticketPromedio(): Promise<{ promedio: Numerico }> {
   );
   return rows[0];
 }
+
+export interface ReporteOrigen {
+  origen: string;
+  unidades: number;
+  facturado: number;
+}
+
+/**
+ * Unidades y facturación por origen del café. Ignora los pedidos cancelados y
+ * los productos sin origen. `desde` es inclusivo y `hasta` exclusivo.
+ */
+export async function reportePorOrigen(
+  desde: Date | null,
+  hasta: Date | null
+): Promise<ReporteOrigen[]> {
+  const { rows } = await db.query<{ origen: string; unidades: Numerico; facturado: Numerico }>(
+    `SELECT pr.variedad AS origen,
+            SUM(pi.cantidad) AS unidades,
+            SUM(pi.cantidad * pi.precio_unitario) AS facturado
+       FROM pedido_items pi
+       JOIN productos pr ON pr.id = pi.producto_id
+       JOIN pedidos pe ON pe.id = pi.pedido_id
+      WHERE pr.variedad IS NOT NULL
+        AND pe.estado <> 'cancelado'
+        AND ($1::timestamptz IS NULL OR pe.creado_en >= $1::timestamptz)
+        AND ($2::timestamptz IS NULL OR pe.creado_en < $2::timestamptz)
+      GROUP BY pr.variedad
+      ORDER BY facturado DESC, pr.variedad
+      LIMIT 50`,
+    [desde, hasta]
+  );
+  return rows.map((fila) => ({
+    origen: fila.origen,
+    unidades: Number(fila.unidades),
+    facturado: Math.round(Number(fila.facturado)),
+  }));
+}
