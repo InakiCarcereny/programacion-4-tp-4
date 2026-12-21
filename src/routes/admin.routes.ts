@@ -231,7 +231,7 @@ const FIRMAS: Record<string, (b: Buffer) => boolean> = {
 };
 
 /**
- * POST /api/admin/subir-archivo
+ * POST /api/admin/imagenes
  *
  * -----------------------------------------------------------------------------
  * FALLA — Carga de archivos sin restricciones (OWASP A04:2021)
@@ -246,7 +246,7 @@ const FIRMAS: Record<string, (b: Buffer) => boolean> = {
  * y guardar fuera del árbol web.
  * -----------------------------------------------------------------------------
  */
-router.post('/subir-archivo', express.json({ limit: '3mb' }), (req, res, next) => {
+router.post('/imagenes', express.json({ limit: '3mb' }), (req, res, next) => {
   try {
     const { nombre, contenidoBase64 } = req.body || {};
 

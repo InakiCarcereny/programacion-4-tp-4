@@ -1,24 +1,29 @@
-/* Operaciones GraphQL del panel de administración. Piden solo los campos que
-   cada pantalla muestra, y los valores del usuario viajan como variables. */
-var OperacionesAdmin = {
-  usuarios: "query Usuarios {" + "  users { id username role }" + "}",
-
-  cambiarRol:
-    "mutation CambiarRol($userId: ID!, $role: Role!) {" +
-    "  changeUserRole(userId: $userId, role: $role) {" +
-    "    id username role" +
+  pedidos:
+    "query PedidosAdmin {" +
+    "  orders {" +
+    "    id" +
+    "    status" +
+    "    total" +
+    "    createdAt" +
+    "    table { number }" +
     "  }" +
     "}",
 
-  reportePorOrigen:
-    "query ReportePorOrigen($from: String, $to: String) {" +
-    "  originReport(from: $from, to: $to) {" +
-    "    origin units revenue" +
+  cambiarEstadoPedido:
+    "mutation CambiarEstadoPedido($id: ID!, $status: OrderStatus!) {" +
+    "  changeOrderStatus(id: $id, status: $status) {" +
+    "    id" +
+    "    status" +
     "  }" +
     "}",
 
-  probarConexion:
-    "mutation ProbarConexion($host: String!) {" +
-    "  testConnection(host: $host)" +
+  productos:
+    "query ProductosAdmin {" +
+    "  products {" +
+    "    id" +
+    "    name" +
+    "    type" +
+    "    variety { name }" +
+    "    price" +
+    "  }" +
     "}",
-};
