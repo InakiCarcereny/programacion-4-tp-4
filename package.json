@@ -9,10 +9,10 @@
     "dev": "node --import tsx --watch src/server.ts",
     "typecheck": "tsc --noEmit",
     "codegen": "graphql-codegen",
-    "test": "node --import tsx --test --test-concurrency=1 tests/productos.test.ts tests/pedidos.test.ts tests/auth.test.ts tests/reportes.test.ts tests/graphql-auth.test.ts tests/graphql-session.test.ts tests/graphql-users.test.ts tests/graphql-admin.test.ts tests/graphql-reports.test.ts tests/graphql-connection.test.ts",
+    "test": "node --import tsx --test --test-concurrency=1 tests/graphql-login.test.ts tests/graphql-session.test.ts tests/graphql-users.test.ts tests/graphql-admin.test.ts tests/graphql-reports.test.ts tests/graphql-connection.test.ts tests/graphql-queue.test.ts tests/graphql-bar.test.ts tests/graphql-reviews.test.ts",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "test:seguridad": "node --import tsx --test --test-concurrency=1 tests/seguridad.test.ts tests/seguridad-login.test.ts tests/seguridad-fuerza-bruta.test.ts tests/graphql-security.test.ts tests/graphql-authorization.test.ts tests/graphql-rate-limit.test.ts",
+    "test:seguridad": "node --import tsx --test --test-concurrency=1 tests/graphql-security.test.ts tests/graphql-csrf.test.ts tests/graphql-rate-limit.test.ts tests/graphql-loaders.test.ts tests/graphql-test-env.test.ts",
     "test:todo": "node --import tsx --test --test-concurrency=1 \"tests/*.test.ts\"",
     "check:security": "node --import tsx scripts/check-security.ts"
   },
