@@ -30,24 +30,6 @@ describe("GraphQL security", () => {
 
     assert.equal(response.status, 400);
     assert.ok(response.body.errors);
-
-      test("rejects operations with too many fields", async () => {
-    const campos = Array.from({ length: 101 }, () => "id").join(" ");
-
-    const response = await request(app)
-      .post("/graphql")
-      .set("Content-Type", "application/json")
-      .send({
-        query: `query FieldLimitTest { currentUser { ${campos} } }`,
-      });
-
-    assert.equal(response.status, 400);
-    assert.equal(
-      response.body.errors[0].extensions.code,
-      "TOO_MANY_REQUESTS",
-    );
-    assert.ok(response.body.errors[0].message.includes("campos"));
-  });
   });
 
   test("rejects operations with too many aliases", async () => {
@@ -228,5 +210,23 @@ describe("GraphQL security", () => {
       response.body.errors[0].message,
       "Ocurrió un error inesperado.",
     );
+  });
+
+  test("rejects operations with too many fields", async () => {
+    const campos = Array.from({ length: 101 }, () => "id").join(" ");
+
+    const response = await request(app)
+      .post("/graphql")
+      .set("Content-Type", "application/json")
+      .send({
+        query: `query FieldLimitTest { currentUser { ${campos} } }`,
+      });
+
+    assert.equal(response.status, 400);
+    assert.equal(
+      response.body.errors[0].extensions.code,
+      "TOO_MANY_REQUESTS",
+    );
+    assert.ok(response.body.errors[0].message.includes("campos"));
   });
 });
