@@ -12,6 +12,12 @@ que los alumnos tienen que encontrar, observar, explicar y corregir.
 
 ---
 
+## Video
+
+Recorrido de una funcionalidad (`changeOrderStatus`): spec, test en rojo, código en verde y un error del agente detectado y corregido.
+
+https://youtu.be/MWz5i8dfdzo
+
 ## 1. Levantar el proyecto
 
 Requisitos: **Docker Desktop** (o Docker Engine + Compose v2).
@@ -280,3 +286,4 @@ mutation CrearPedido($input: NewOrderInput!) {
     table { number }
   }
 }
+
